@@ -13,7 +13,21 @@ function intercept(p,react=0,maxH=2.0){
 function setCtrl(tm,p){
   if(!tm.human||!p||p.off)return;
   if(tm.ctrl&&tm.ctrl!==p){tm.ctrl.human=false;if(tm.ctrl.charge&&tm.ctrl.state==='charge'){tm.ctrl.charge=null;tm.ctrl.state='move'}}
-  tm.ctrl=p;p.human=true;p.mx=p.mz=0;ev('switch',{p});
+  tm.ctrl=p;p.human=true;p.mx=p.mz=0;tm.switchT=M.T;ev('switch',{p});
+}
+// when the man you control does not have the ball, control follows the play:
+// to the receiver of your pass, and otherwise to whichever teammate is nearest the ball
+function autoFollow(tm){
+  const b=M.ball,c=tm.ctrl;if(!c||b.owner===c||b.held===c)return;
+  if(b.owner&&b.owner.team===tm){setCtrl(tm,b.owner);return}
+  if(b.held)return;
+  if(!b.owner&&b.intended&&b.intended.team===tm&&b.intended!==c&&b.kick&&b.kick.team===tm){setCtrl(tm,b.intended);return}
+  if(['kick','charge','tackle','slide','dive'].includes(c.state)||c.queued)return;
+  if(M.T-(tm.switchT||0)<.7||M.T-(tm.manualT||-9)<1.5)return;
+  const car=b.owner;let best=null,bd=1e9;
+  const dOf=q=>car?hyp(q.x-car.x,q.z-car.z):intercept(q,0).t*7;
+  for(const q of active(tm)){if(q.isGK)continue;const d=dOf(q);if(d<bd){bd=d;best=q}}
+  if(best&&best!==c&&(c.isGK||dOf(c)-bd>3))setCtrl(tm,best);
 }
 function autoSwitch(tm,p){if(tm.human)setCtrl(tm,p)}
 // LB: best defender = quickest to get goal-side of the ball
@@ -56,6 +70,8 @@ function humanControl(p,dt){
   if(p.state==='kick'&&p.kick&&!p.kick.done&&sm>.2)p.kick.aim={x:stick.x,z:stick.z};
   if(!canAct(p)){p.mx=p.mz=0;return}
   p.mx=stick.x;p.mz=stick.z;
+  // a pass is on its way to him and you are not steering: he moves onto the ball by himself
+  if(sm<.2&&!b.owner&&!b.held&&b.intended===p){const it=intercept(p,0);const d=steer(p,it.x,it.z,1,.25);if(d<.8){p.mx*=.4;p.mz*=.4}p.sprint=false}
   // aerial ball: headers
   const air=!b.owner&&!b.held&&b.y>1.2;
   if(attacking||hasBall||(!b.owner&&!b.held)){
@@ -108,7 +124,7 @@ function defendButtons(p,stick,h,dn){
   if(h.RB&&car&&car.team!==tm){const q=bestDefender(tm,p);if(q){q.ai.press2=M.T+.15}}
   if(dn.B)standTackle(p);
   if(dn.X)slideTackle(p,hyp(stick.x,stick.z)>.3?stick:null);
-  if(dn.LB){const q=bestDefender(tm,p);if(q)setCtrl(tm,q)}
+  if(dn.LB){const q=bestDefender(tm,p);if(q){setCtrl(tm,q);tm.manualT=M.T}}
   if(h.Y){const gk=tm.players[0];if(!gk.off)gk.ai.rush=M.T+.15}
 }
 function callRun(p){
@@ -677,6 +693,7 @@ function step(dt){
     if(car&&car.team===tm){tm.support=active(tm).filter(p=>p!==car&&!p.isGK).sort((a,c)=>hyp(a.x-car.x,a.z-car.z)-hyp(c.x-car.x,c.z-car.z)).slice(0,2)}
   }}
   if(M.state==='play'){
+    if(!M.demo&&M.humanTeam>=0){const ht=M.teams[M.humanTeam];ht.followT=(ht.followT||0)-dt;if(ht.followT<=0){ht.followT=.1;autoFollow(ht)}}
     for(const p of M.players){
       if(p.off)continue;
       if(p.human&&M.humanTeam===p.team.idx&&!M.demo)humanControl(p,dt);
