@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#0b1240">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Matchnight · Browser Football</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Archivo:wght@600;800&family=Space+Mono:wght@700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: arcade sports broadcast, loud and confident
+   COLOUR and TYPE: deep navy, lime accent, white; Anton headlines, Archivo body, Space Mono labels */
+:root{color-scheme:dark;--navy:#0b1240;--navy2:#16205e;--lime:#c8f031;--limeD:#86a812;--red:#e5334f;--ink:#0a0f2c;--wh:#fff}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--navy);color:#fff;font:600 16px/1.4 Archivo,system-ui,sans-serif;overflow:hidden;overscroll-behavior:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+#app{position:fixed;inset:0}
+#cv{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block}
+.hidden{display:none!important}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+button:focus-visible{outline:3px solid var(--lime);outline-offset:3px}
+.d{font-family:Anton,Impact,'Arial Narrow',sans-serif;font-weight:400;letter-spacing:.01em}
+.lime{color:var(--lime)}
+/* HUD */
+#hud{position:absolute;left:0;right:0;top:0;padding:calc(env(safe-area-inset-top) + 8px) calc(env(safe-area-inset-right) + 10px) 0 calc(env(safe-area-inset-left) + 10px);display:flex;align-items:flex-start;justify-content:space-between;gap:10px;pointer-events:none;z-index:5}
+.rbtn{pointer-events:auto;width:42px;height:42px;border-radius:50%;background:rgba(8,13,46,.72);border:2px solid rgba(255,255,255,.14);display:grid;place-items:center;flex:none}
+.rbtn svg{width:18px;height:18px;fill:#fff}
+#board{display:flex;align-items:stretch;background:rgba(8,13,46,.88);border:2px solid rgba(200,240,49,.55);border-radius:14px;overflow:hidden;box-shadow:0 0 22px rgba(200,240,49,.16),0 6px 18px rgba(0,0,0,.4);font-family:Anton,Impact,sans-serif}
+#board .tm{display:flex;align-items:center;gap:7px;padding:4px 10px;font-size:18px;letter-spacing:.04em}
+#board .chip{width:10px;height:18px;border-radius:3px}
+#board .sc{background:var(--lime);color:var(--ink);font-size:22px;padding:2px 12px;display:grid;place-items:center;min-width:64px}
+#board .clk{background:rgba(255,255,255,.1);font-family:'Space Mono',monospace;font-size:14px;padding:0 10px;display:grid;place-items:center;min-width:64px}
+.bump{animation:bump .5s cubic-bezier(.2,1.6,.4,1)}
+@keyframes bump{0%{transform:scale(1.6)}100%{transform:scale(1)}}
+#call{position:absolute;left:0;right:0;top:30%;text-align:center;pointer-events:none;z-index:6}
+#callTxt{font-family:Anton,Impact,sans-serif;font-size:clamp(54px,13vw,120px);line-height:1;color:#fff;text-shadow:0 5px 0 rgba(6,10,36,.85),0 0 30px rgba(0,0,0,.45);opacity:0}
+#callTxt.lime{color:var(--lime)}#callTxt.red{color:#ff5a6e}#callTxt.yel{color:#ffd23f}
+#callSub{font-family:'Space Mono',monospace;font-weight:700;font-size:14px;letter-spacing:.12em;margin-top:8px;color:#fff;opacity:0;text-shadow:0 2px 0 rgba(0,0,0,.6)}
+#callTxt.go{animation:slam 1.6s cubic-bezier(.2,1.4,.4,1) forwards}
+#callSub.go{animation:fade 1.6s ease forwards}
+@keyframes slam{0%{transform:scale(2.4) rotate(-6deg);opacity:0}14%{transform:scale(.94) rotate(-3deg);opacity:1}24%{transform:scale(1) rotate(-3deg)}80%{opacity:1;transform:scale(1) rotate(-3deg)}100%{opacity:0;transform:scale(1.05) rotate(-3deg)}}
+@keyframes fade{0%,12%{opacity:0;transform:translateY(8px)}24%,80%{opacity:1;transform:none}100%{opacity:0}}
+#tag{position:absolute;left:50%;top:calc(env(safe-area-inset-top) + 58px);transform:translateX(-50%);font-family:Anton,Impact,sans-serif;font-size:15px;letter-spacing:.08em;padding:4px 12px;border-radius:999px;background:var(--red);color:#fff;z-index:5;pointer-events:none;white-space:nowrap;animation:tagIn .5s cubic-bezier(.2,1.5,.4,1)}
+#tag.good{background:var(--lime);color:var(--ink)}#tag.neu{background:#fff;color:var(--ink)}#tag.yel{background:#ffd23f;color:var(--ink)}
+@keyframes tagIn{0%{transform:translateX(-50%) scale(.4);opacity:0}100%{transform:translateX(-50%) scale(1);opacity:1}}
+#hint{position:absolute;left:0;right:0;bottom:calc(env(safe-area-inset-bottom) + 14px);text-align:center;font-family:'Space Mono',monospace;font-weight:700;font-size:13px;letter-spacing:.12em;color:#fff;z-index:5;pointer-events:none;text-shadow:0 2px 6px rgba(0,0,0,.7)}
+/* touch controls */
+#touch{position:absolute;inset:0;z-index:4;pointer-events:none}
+#stick{position:absolute;width:132px;height:132px;border-radius:50%;border:3px solid rgba(255,255,255,.28);background:rgba(8,13,46,.25);transform:translate(-50%,-50%);left:calc(env(safe-area-inset-left) + 110px);bottom:auto;top:calc(100% - 100px)}
+#stick.sprint{border-color:var(--lime);box-shadow:0 0 18px rgba(200,240,49,.5)}
+#knob{position:absolute;left:50%;top:50%;width:56px;height:56px;margin:-28px 0 0 -28px;border-radius:50%;background:rgba(255,255,255,.5);border:3px solid rgba(255,255,255,.7)}
+#tbtns{position:absolute;right:calc(env(safe-area-inset-right) + 14px);bottom:calc(env(safe-area-inset-bottom) + 14px);width:220px;height:190px;pointer-events:none}
+.tb{position:absolute;width:74px;height:74px;border-radius:50%;background:rgba(8,13,46,.42);border:3px solid rgba(255,255,255,.4);font-family:Anton,Impact,sans-serif;font-size:15px;letter-spacing:.05em;color:#fff;display:grid;place-items:center;pointer-events:auto;touch-action:none}
+.tb.on{background:rgba(200,240,49,.55);border-color:var(--lime);color:var(--ink)}
+#tbB{right:0;bottom:62px;width:84px;height:84px;border-color:rgba(255,90,110,.7)}
+#tbA{right:96px;bottom:0}
+#tbY{right:100px;bottom:104px}
+/* screens */
+.screen{position:absolute;inset:0;z-index:10;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:calc(env(safe-area-inset-top) + 14px) 18px calc(env(safe-area-inset-bottom) + 14px);background:linear-gradient(90deg,rgba(9,14,50,.96) 0%,rgba(9,14,50,.88) 42%,rgba(11,18,64,.25) 75%,rgba(11,18,64,.05) 100%);overflow-y:auto}
+#menu{align-items:flex-start;padding-left:calc(env(safe-area-inset-left) + 28px)}
+.logo{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.logo svg{width:44px;height:44px;flex:none}
+.logo .d{font-size:26px;line-height:.92;display:block}
+.mbody{width:100%;max-width:430px}
+.mbody h1{font-family:Anton,Impact,sans-serif;font-weight:400;font-size:clamp(34px,6vw,58px);line-height:.98;margin:0 0 6px;text-shadow:0 4px 0 rgba(0,0,0,.35)}
+.mbody .sub{margin:0 0 12px;color:#cfd7ff;font-size:15px}
+.lbl{font-family:'Space Mono',monospace;font-weight:700;font-size:12px;letter-spacing:.08em;color:#9fb0ff;margin:0 0 5px}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:5px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);border-radius:13px;padding:4px;margin-bottom:10px}
+.seg button{height:38px;border-radius:9px;font-family:Anton,Impact,sans-serif;font-size:16px;letter-spacing:.04em;color:#cdd5ff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 4px}
+.seg button.on{background:#fff;color:var(--ink)}
+.big{width:100%;height:56px;border-radius:16px;background:var(--lime);color:var(--ink);font-family:Anton,Impact,sans-serif;font-size:26px;letter-spacing:.03em;box-shadow:0 6px 0 var(--limeD),0 10px 26px rgba(200,240,49,.25);margin-top:4px;transition:transform .08s}
+.big:active{transform:translateY(4px);box-shadow:0 2px 0 var(--limeD)}
+.ghost{width:100%;height:46px;margin-top:10px;border-radius:13px;border:2px solid rgba(255,255,255,.22);font-family:Anton,Impact,sans-serif;font-size:18px;letter-spacing:.05em}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.how{width:100%;max-width:860px}
+.how h2,.endc h2{font-family:Anton,Impact,sans-serif;font-weight:400;font-size:40px;line-height:1;margin:0 0 12px}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin-bottom:12px}
+.cols section{background:rgba(255,255,255,.06);border-radius:14px;padding:10px 12px}
+.cols h3{font-family:Anton,Impact,sans-serif;font-weight:400;font-size:20px;color:var(--lime);margin:0 0 6px;letter-spacing:.03em}
+.cols dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:3px 10px;margin:0;font-size:13.5px}
+.cols dt{font-family:'Space Mono',monospace;font-size:12px;color:#fff;background:rgba(255,255,255,.12);border-radius:6px;padding:1px 6px;align-self:start;white-space:nowrap}
+.cols dd{margin:0;color:#dfe5ff}
+.endc{width:100%;max-width:520px;text-align:center}
+.endc .score{font-family:Anton,Impact,sans-serif;font-size:64px;line-height:1;color:var(--lime);margin:0 0 2px}
+.endc .who{color:#cfd7ff;margin:0 0 12px}
+.stats{width:100%;margin:0 0 14px;border-collapse:collapse;font-size:15px}
+.stats td{padding:5px 8px;border-bottom:1px solid rgba(255,255,255,.08)}
+.stats td:first-child{text-align:right;font-family:Anton,Impact,sans-serif;font-size:20px;width:30%}
+.stats td:last-child{text-align:left;font-family:Anton,Impact,sans-serif;font-size:20px;width:30%}
+.stats td:nth-child(2){color:#9fb0ff;font-family:'Space Mono',monospace;font-size:12px;letter-spacing:.08em;text-align:center}
+#pauseScr,#halfScr,#endScr,#how{background:rgba(7,11,38,.86)}
+@media (max-height:470px){#board .tm{font-size:14px;padding:2px 8px;gap:5px}#board .chip{height:14px;width:8px}#board .sc{font-size:17px;min-width:50px;padding:1px 9px}#board .clk{font-size:12px;min-width:50px}.rbtn{width:36px;height:36px}#tag{top:calc(env(safe-area-inset-top) + 46px);font-size:13px}}
+@media (max-height:360px){#menu .logo{display:none}#board .tm{font-size:12px;padding:1px 6px}#board .sc{font-size:14px;min-width:42px}#board .clk{font-size:11px;min-width:44px}#board{border-width:1.5px;border-radius:10px}.rbtn{width:32px;height:32px}.tb{width:58px;height:58px;font-size:12px}#tbB{width:66px;height:66px;bottom:50px}#tbA{right:76px}#tbY{right:80px;bottom:84px}#tbtns{width:180px;height:150px}#stick{width:108px;height:108px;top:calc(100% - 82px);left:calc(env(safe-area-inset-left) + 86px)}#knob{width:46px;height:46px;margin:-23px 0 0 -23px}}
+#menu .logo{margin-top:auto}#menu .mbody{margin-bottom:auto}
+@media (max-height:470px){.mbody h1{display:none}.mbody .sub{display:none}.seg{margin-bottom:6px}.seg button{height:32px;font-size:15px}.lbl{margin:0 0 3px;font-size:11px}.logo{margin-bottom:4px}.logo svg{width:34px;height:34px}.logo .d{font-size:20px}.big{height:48px;font-size:22px}.ghost{height:40px;margin-top:6px}}
+#rotate{position:fixed;inset:0;z-index:50;background:var(--navy);display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px}
+#rotate .d{font-size:40px;line-height:1}
+@media (orientation:portrait) and (pointer:coarse){#rotate{display:flex}}
+</style>
+</head>
+<body>
+<div id="app">
+<canvas id="cv"></canvas>
+<div id="hud" class="hidden">
+  <button id="pauseBtn" class="rbtn" aria-label="Pause"><svg viewBox="0 0 20 20"><rect x="4" y="3" width="4" height="14" rx="1.5"/><rect x="12" y="3" width="4" height="14" rx="1.5"/></svg></button>
+  <div id="board"><div class="tm"><i class="chip" id="c0"></i><span id="n0">BAR</span></div><div class="sc" id="sc">0 - 0</div><div class="tm"><span id="n1">RMA</span><i class="chip" id="c1"></i></div><div class="clk" id="clk">00:00</div></div>
+  <button id="muteBtn" class="rbtn" aria-label="Sound on or off"><svg viewBox="0 0 20 20"><path d="M3 7h3l4-4v14l-4-4H3z"/><path id="sndW" d="M13 6.5c1.6 1.6 1.6 5.4 0 7" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round"/></svg></button>
+</div>
+<div id="tag" class="hidden"></div>
+<div id="call"><div id="callTxt"></div><div id="callSub"></div></div>
+<div id="hint" class="hidden"></div>
+<div id="touch" class="hidden">
+  <div id="stick"><div id="knob"></div></div>
+  <div id="tbtns"><button class="tb" id="tbB">SHOOT</button><button class="tb" id="tbA">PASS</button><button class="tb" id="tbY">THROUGH</button></div>
+</div>
+
+<div id="menu" class="screen">
+  <div class="logo"><svg viewBox="0 0 48 48"><rect width="48" height="48" rx="11" fill="#0a0f2c"/><circle cx="24" cy="24" r="15" fill="#fff" stroke="#c8f031" stroke-width="3"/><path d="M24 15l7 5-3 8h-8l-3-8z" fill="#0a0f2c"/><path d="M24 15v-6M31 20l6-3M28 28l4 6M20 28l-4 6M17 20l-6-3" stroke="#0a0f2c" stroke-width="2"/></svg><div><span class="d">MATCH</span><span class="d lime">NIGHT</span></div></div>
+  <div class="mbody">
+    <h1>BARÇA V MADRID.<br><span class="lime">UNDER THE LIGHTS.</span></h1>
+    <p class="sub">Full 11 v 11 under the lights. Keyboard, gamepad or touch.</p>
+    <p class="lbl">YOUR CLUB</p>
+    <div class="seg" id="teamSeg"></div>
+    <p class="lbl">DIFFICULTY</p>
+    <div class="seg" id="diffSeg"><button data-v="0">BEGINNER</button><button data-v="1" class="on">AMATEUR</button><button data-v="2">PRO</button><button data-v="3">WORLD CLASS</button></div>
+    <p class="lbl">HALF LENGTH</p>
+    <div class="seg" id="lenSeg"><button data-v="180" class="on">3 MIN</button><button data-v="300">5 MIN</button><button data-v="480">8 MIN</button></div>
+    <button id="playBtn" class="big">KICK OFF</button>
+    <button id="howBtn" class="ghost">CONTROLS</button>
+  </div>
+</div>
+<div id="how" class="screen hidden">
+  <div class="how">
+    <h2>CONTROLS</h2>
+    <div class="cols">
+      <section><h3>ATTACKING</h3><dl>
+        <dt>A / ↓</dt><dd>Ground pass. Hold for power</dd>
+        <dt>X / ←</dt><dd>Lofted pass or cross from wide</dd>
+        <dt>Y / ↑</dt><dd>Through ball. LB+Y lofted through</dd>
+        <dt>B / →</dt><dd>Shoot. Tap again at the strike for timed finishing</dd>
+        <dt>RB+B</dt><dd>Finesse shot (C + →)</dd>
+        <dt>LB+B</dt><dd>Chip (Space + →). LB+RB+B power shot</dd>
+        <dt>LT</dt><dd>Shield / strafe dribble (Right Shift)</dd>
+        <dt>RT</dt><dd>Sprint (Left Shift)</dd>
+        <dt>LB</dt><dd>Call a forward run (Space)</dd>
+        <dt>Headers</dt><dd>B heads at goal, A heads a pass</dd>
+      </dl></section>
+      <section><h3>DEFENDING</h3><dl>
+        <dt>LT</dt><dd>Jockey. LT+RT fast jockey</dd>
+        <dt>A hold</dt><dd>Contain the man on the ball</dd>
+        <dt>RB hold</dt><dd>Teammate presses (C)</dd>
+        <dt>B</dt><dd>Standing tackle, time it</dd>
+        <dt>X</dt><dd>Slide tackle. From behind is a foul</dd>
+        <dt>LB</dt><dd>Switch player (Space)</dd>
+        <dt>Y</dt><dd>Keeper rushes out</dd>
+      </dl></section>
+      <section><h3>KEYBOARD AND TOUCH</h3><dl>
+        <dt>WASD</dt><dd>Move</dd>
+        <dt>Arrows</dt><dd>↓ A · → B · ← X · ↑ Y</dd>
+        <dt>Shift</dt><dd>Left = RT sprint, Right = LT</dd>
+        <dt>Space / E</dt><dd>LB: switch player when defending</dd>
+        <dt>C</dt><dd>RB</dd>
+        <dt>Esc</dt><dd>Pause</dd>
+        <dt>Phone</dt><dd>Push the stick to the rim to sprint. Tap the pitch for a lofted pass there. Defending: Shoot tackles, Pass switches, Through contains</dd>
+      </dl></section>
+    </div>
+    <button id="howClose" class="big" style="max-width:320px">GOT IT</button>
+  </div>
+</div>
+<div id="pauseScr" class="screen hidden">
+  <div class="endc">
+    <h2>PAUSED</h2>
+    <button id="resumeBtn" class="big">RESUME</button>
+    <div class="row2"><button id="pHowBtn" class="ghost">CONTROLS</button><button id="restartBtn" class="ghost">RESTART</button></div>
+    <button id="quitBtn" class="ghost">QUIT TO MENU</button>
+  </div>
+</div>
+<div id="halfScr" class="screen hidden">
+  <div class="endc">
+    <h2 id="halfTitle">HALF TIME</h2>
+    <p class="score" id="halfScore">0-0</p>
+    <table class="stats" id="halfStats"></table>
+    <button id="halfBtn" class="big">START SECOND HALF</button>
+  </div>
+</div>
+<div id="endScr" class="screen hidden">
+  <div class="endc">
+    <h2 id="endTitle">FULL TIME</h2>
+    <p class="score" id="endScore">0-0</p>
+    <p class="who" id="endWho"></p>
+    <table class="stats" id="endStats"></table>
+    <button id="againBtn" class="big">REMATCH</button>
+    <button id="menuBtn" class="ghost">MENU</button>
+  </div>
+</div>
+<div id="rotate"><span class="d">TURN YOUR PHONE</span><p>Matchnight plays in landscape.</p></div>
+</div>
+<script>
