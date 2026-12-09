@@ -70,6 +70,11 @@ function humanControl(p,dt){
   if(p.state==='kick'&&p.kick&&!p.kick.done&&sm>.2)p.kick.aim={x:stick.x,z:stick.z};
   if(!canAct(p)){p.mx=p.mz=0;return}
   p.mx=stick.x;p.mz=stick.z;
+  // ball assist: near a loose ball, bend the stick onto it (like aim assist), or step to it if you are not steering
+  if(!b.owner&&!b.held&&b.y<1.6&&b.intended!==p){const it=intercept(p,0),dx=it.x-p.x,dz=it.z-p.z,d=hyp(dx,dz);
+    if(d<4.5&&d>.25){const w=clamp(1-d/4.5,.25,.85);
+      if(sm>.2){const dot=(stick.x*dx+stick.z*dz)/(sm*d);if(dot>.35){const nx=lerp(stick.x/sm,dx/d,w),nz=lerp(stick.z/sm,dz/d,w),nl=hyp(nx,nz)||1;p.mx=nx/nl*sm;p.mz=nz/nl*sm}}
+      else if(d<2.2){p.mx=dx/d*.7;p.mz=dz/d*.7}}}
   // a pass is on its way to him and you are not steering: he moves onto the ball by himself
   if(sm<.2&&!b.owner&&!b.held&&b.intended===p){const it=intercept(p,0);const d=steer(p,it.x,it.z,1,.25);if(d<.8){p.mx*=.4;p.mz*=.4}p.sprint=false}
   // aerial ball: headers
@@ -105,7 +110,7 @@ function beginOrQueue(p,kind,extra){
 }
 function releaseOrQueue(p,stick){
   const b=M.ball,c=p.charge;if(!c)return;
-  const near=b.owner===p||(!b.owner&&!b.held&&hyp(b.x-p.x,b.z-p.z)<1.4&&b.y<1.3);
+  const near=b.owner===p||(!b.owner&&!b.held&&hyp(b.x-p.x,b.z-p.z)<1.9&&b.y<1.3);
   if(near){releaseCharge(p,stick);return}
   const power=chargePower(p);p.charge=null;p.state='move';
   if(ballComingTo(p))p.queued={kind:c.kind,power,aim:{x:stick.x,z:stick.z},until:M.T+1.6};
@@ -448,6 +453,8 @@ function stepPlayer(p,dt){
       const k=p.kick;p.spd=Math.max(0,p.spd-14*dt);p.vx=Math.sin(p.dir)*p.spd;p.vz=Math.cos(p.dir)*p.spd;p.x+=p.vx*dt;p.z+=p.vz*dt;
       // keep the ball in front of the kicking foot during the wind-up
       if(b.owner===p&&!k.done){const fx=Math.sin(p.face),fz=Math.cos(p.face);const tx=p.x+fx*.55,tz=p.z+fz*.55;b.vx=(tx-b.x)*8;b.vz=(tz-b.z)*8}
+      // loose ball: your player steps onto it during the wind-up so the strike connects
+      if(!k.done&&!b.owner&&!b.held&&yours(p)&&b.y<1.3){const dx=b.x-p.x,dz=b.z-p.z,d=hyp(dx,dz);if(d>.55&&d<2.4){const st=Math.min(d-.55,6*dt);p.x+=dx/d*st;p.z+=dz/d*st;p.face=Math.atan2(dx,dz)}}
       if(k.aim&&!k.done){const a=aimDir(p,k);if(!a.neutral&&!isShot(k.kind))faceTo(p,a.x,a.z,9,dt)}
       if(isShot(k.kind)&&!k.done&&b.owner===p){const gx=goalX(p.team);faceTo(p,gx-p.x,-p.z*.5,6,dt)}
       const humanShot=p.human&&isShot(k.kind)&&!k.timed;
@@ -509,7 +516,7 @@ function ballContacts(){
       for(const o of active(other(c.team))){
         if(!canAct(o)||o.touchCD>0||o.isGK&&o.state==='dive'||o.spd<1.5)continue;
         const fx=o.x+Math.sin(o.face)*.35,fz=o.z+Math.cos(o.face)*.35;
-        if(hyp(b.x-fx,b.z-fz)<.42&&b.y<.5&&hyp(b.x-o.x,b.z-o.z)<dc-.3){b.owner=null;M.ball.kick={team:c.team,p:c};receive(o);ev('poke',{p:o});return}
+        if(hyp(b.x-fx,b.z-fz)<(o.human&&yours(o)?.7:.42)&&b.y<.5&&hyp(b.x-o.x,b.z-o.z)<dc-.3){b.owner=null;M.ball.kick={team:c.team,p:c};receive(o);ev('poke',{p:o});return}
       }
     }
     return;
@@ -522,10 +529,11 @@ function ballContacts(){
     const d=hyp(b.x-p.x,b.z-p.z);
     // keeper hands in his own box
     if(p.isGK&&inBox(p.team,b.x,b.z)&&b.y<2.5&&d<1.0&&(b.lastTouch==null||b.lastTouch.team!==p.team||b.kick&&b.kick.type==='header')){gkCatch(p);return}
-    const reach=(b.intended===p?.85:sp<4?.62:.5)*(vsYou(p.team)?DIFFS[M.diff].reach:1);
+    let reach=(b.intended===p?.85:sp<4?.62:.5)*(vsYou(p.team)?DIFFS[M.diff].reach:1);
+    if(yours(p))reach=Math.max(reach,p.human?1.05:.85);
     if(b.y<1.0&&d<reach&&d<bd){bd=d;best=p}
     // aerial: queued header
-    if(b.y>=1.0&&b.y<2.7&&d<.85&&p.queued&&p.queued.kind==='header'&&p.queued.until>M.T){const q=p.queued;p.queued=null;startKick(p,q,true);return}
+    if(b.y>=1.0&&b.y<2.8&&d<(yours(p)?1.2:.85)&&p.queued&&p.queued.kind==='header'&&p.queued.until>M.T){const q=p.queued;p.queued=null;startKick(p,q,true);return}
     if(b.y>=1.0&&b.y<1.55&&d<.6&&p.state==='move'){best=p;bd=d}
   }
   if(best){if(best.state==='kick'){best.state='move';best.kick=null}receive(best)}

@@ -25,7 +25,7 @@ function ballComingTo(p){
 }
 function doAction(p,a,firstTime){
   const b=M.ball;
-  if(b.owner===p||firstTime||(!b.owner&&hyp(b.x-p.x,b.z-p.z)<1.4&&b.y<2.2)){
+  if(b.owner===p||firstTime||(!b.owner&&!b.held&&hyp(b.x-p.x,b.z-p.z)<(yours(p)?1.9:1.4)&&b.y<2.2)){
     startKick(p,a,firstTime);
   }else if(!b.owner&&ballComingTo(p)){
     p.queued=Object.assign({},a,{until:M.T+1.4});
@@ -82,7 +82,7 @@ function errAngle(p,base){
 }
 function executeKick(p,k){
   const b=M.ball,tm=p.team,d=hyp(b.x-p.x,b.z-p.z);
-  const reachOK=d<1.55&&b.y<(k.kind==='header'?2.7:1.35);
+  const reachOK=d<(yours(p)?1.95:1.55)&&b.y<(k.kind==='header'?2.8:1.35);
   if(!reachOK&&!['gkthrow','gkkick'].includes(k.kind)){k.miss=true;ev('whiff',{p});return}
   const dir=aimDir(p,k);let pw=k.power??.5;
   const sx=b.x,sz=b.z;
@@ -216,14 +216,18 @@ function shoot(p,k){
 function standTackle(p){
   if(!canAct(p))return;
   p.state='tackle';p.stT=0;p.stDur=.5;p.tk={done:false,fx:Math.sin(p.face),fz:Math.cos(p.face)};
-  const b=M.ball,dx=b.x-p.x,dz=b.z-p.z,d=hyp(dx,dz);
-  if(d<3.2&&d>.3){p.face=Math.atan2(dx,dz);p.tk.fx=dx/d;p.tk.fz=dz/d}
+  // lunge at where the ball will be, from further away for your own players
+  const b=M.ball,dx=b.x+b.vx*.12-p.x,dz=b.z+b.vz*.12-p.z,d=hyp(dx,dz);
+  if(d<(yours(p)?3.8:3.2)&&d>.3){p.face=Math.atan2(dx,dz);p.tk.fx=dx/d;p.tk.fz=dz/d}
   ev('tackle_start',{p});
 }
 function slideTackle(p,dir){
   if(!canAct(p))return;
   let fx=Math.sin(p.face),fz=Math.cos(p.face);
   if(dir&&hyp(dir.x,dir.z)>.3){const l=hyp(dir.x,dir.z);fx=dir.x/l;fz=dir.z/l}
+  // slide assist: lock onto the ball when it is close and roughly where you aimed
+  if(yours(p)){const b=M.ball,tx=b.x+b.vx*.3-p.x,tz=b.z+b.vz*.3-p.z,d=hyp(tx,tz);
+    if(d<5.5&&d>.2&&b.y<.8&&(tx*fx+tz*fz)/d>Math.cos(1)){fx=tx/d;fz=tz/d}}
   p.state='slide';p.stT=0;p.stDur=1.15;p.tk={done:false,fx,fz,v:Math.max(p.spd+1.5,6.8)};
   p.face=Math.atan2(fx,fz);p.dir=p.face;
   ev('slide',{p});

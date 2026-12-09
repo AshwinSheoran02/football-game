@@ -74,6 +74,8 @@ const DIFFS=[
   {name:'WORLD CLASS',react:.15,decide:.24,noise:.06,passErr:.65, press:1,  tackle:.95,keeper:1.08,pace:1,reach:1,mark:1.5}
 ];
 const vsYou=tm=>M.humanTeam>=0&&!M.demo&&tm.idx!==M.humanTeam;
+// your own players get ball assist: a bigger reach and a pull onto loose balls near them (like aim assist)
+const yours=p=>M.humanTeam>=0&&!M.demo&&p.team.idx===M.humanTeam;
 
 // ================= match state =================
 const M={T:0,state:'idle',teams:[],players:[],ball:null,half:1,clock:0,halfLen:300,diff:1,humanTeam:-1,
