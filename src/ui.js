@@ -1,5 +1,6 @@
 // ================= UI: input, HUD, menus, match flow, main loop =================
 const TOUCH=matchMedia('(pointer:coarse)').matches||'ontouchstart' in window;
+let userCond='night',matchKind='match';
 let paused=false,acc=0,timeScale=1,slowT=0,mode='demo',userTeam=0,userDiff=1,userLen=180,lastRec=0;
 let phase='live';const QS=new URLSearchParams(location.search),SPEED=+(QS.get('speed')||1),AUTO=QS.has('auto'),ZOOM=+(QS.get('zoom')||1); // live | replay | half | full
 // ---------- input ----------
@@ -131,7 +132,17 @@ function fmtClock(){
 }
 function updHUD(){
   $('#sc').textContent=M.teams[0].score+' - '+M.teams[1].score;
-  $('#clk').textContent=fmtClock();
+  $('#clk').textContent=M.so?'PENS':fmtClock();
+}
+// shoot-out tracker under the scoreboard: green scored, red missed, last five kicks each
+function updPens(){
+  const el=$('#pens');if(!M.so){el.classList.add('hidden');return}
+  el.classList.remove('hidden');
+  [0,1].forEach(i=>{
+    $('#pn'+i).textContent=M.teams[i].cfg.short;
+    const k=M.so.kicks[i],start=k.length>5?k.length-5:0;
+    el.querySelectorAll('.pr')[i].querySelectorAll('i').forEach((d,j)=>{const r=k[start+j];d.className=r===true?'g':r===false?'m':''});
+  });
 }
 function setupHUD(){
   M.teams.forEach((t,i)=>{$('#n'+i).textContent=t.cfg.short;$('#c'+i).style.background=t.cfg.kit.shirt});
@@ -157,6 +168,7 @@ function setHints(){
 function handleEvents(){
   const live=mode==='match';
   for(const e of M.events){
+    commEvent(e);
     switch(e.type){
       case 'kick':{const pw=clamp(e.power/30,0,1);sfx.kick(pw);if(e.p.anim)ring(M.ball.x,M.ball.y,M.ball.z,'rgba(255,255,255,.8)',pw>.7);if(pw>.75){cam.shake=Math.max(cam.shake,3)}break}
       case 'touch':sfx.touch();if(e.p.anim)animTouch(e.p,false);break;
@@ -189,6 +201,13 @@ function handleEvents(){
         break}
       case 'timed':{const g=e.grade,col=g==='green'?'#3ee06b':g==='amber'?'#ffd23f':'#ff4d5e';ring(e.p.x,1.2,e.p.z,col,true);floatTxt(e.p.x,2.8,e.p.z,g==='green'?'GREEN TIMED':g==='amber'?'OK TIMING':'MISTIMED',col,1);flash=.18;flashCol=g==='green'?'62,224,107':g==='red'?'255,77,94':'255,210,63';g==='green'?sfx.green():g==='red'&&sfx.red();break}
       case 'halftime':sfx.whistle(2);break;
+      case 'shootout':sfx.whistle(2);callout('PENALTIES','lime',callName(e.first).toUpperCase()+' SHOOT FIRST');updPens();break;
+      case 'so_up':updPens();break;
+      case 'so_kick':{
+        updPens();updHUD();
+        if(e.scored){sfx.cheer(.7);crowdCheer=1;flash=.3;flashCol='255,255,255';netRip[1]={a:.4,z:M.ball.z,y:M.ball.y,t:RT};callout('SCORED!','lime',e.p.name.toUpperCase())}
+        else{sfx.ooh();crowdCheer=Math.max(crowdCheer,.4);callout(e.how==='saved'?'SAVED!':'MISSED!',e.how==='saved'?'':'red',(e.how==='saved'?e.keeper:e.p).name.toUpperCase())}
+        break}
       case 'fulltime':sfx.whistle(3);break;
       case 'callrun':floatTxt(e.p.x,2.6,e.p.z,'RUN!','#c8f031',1);break;
     }
@@ -239,7 +258,7 @@ function updCamera(dt){
 function segInit(id,cb){$(id).addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;sfx.click();$(id).querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));cb(b.dataset.v)})}
 function buildTeamSeg(){
   const s=$('#teamSeg');s.innerHTML='';
-  CONFIG.teams.forEach((t,i)=>{const b=document.createElement('button');b.dataset.v=i;b.textContent=t.name;b.className=i===userTeam?'on':'';s.appendChild(b)});
+  CONFIG.teams.forEach((t,i)=>{const b=document.createElement('button');b.dataset.v=i;b.textContent=(t.call||t.name).toUpperCase();b.className=i===userTeam?'on':'';s.appendChild(b)});
 }
 function statsTable(){
   const S2=M.stats,tp=S2.poss[0]+S2.poss[1]||1;
@@ -249,7 +268,10 @@ function statsTable(){
 function startMatch(m){
   mode=m;phase='live';RP.on=false;RP.buf.length=0;cam.replay=0;goalReplay=null;
   const t0=CONFIG.teams[0],t1=CONFIG.teams[1];
-  setupMatch(t0,t1,m==='demo'?{human:-1,demo:true,halfLen:240,diff:2}:{human:userTeam,halfLen:userLen,diff:userDiff,demo:AUTO});
+  setupMatch(t0,t1,m==='demo'?{human:-1,demo:true,halfLen:240,diff:2}:{human:userTeam,halfLen:userLen,diff:userDiff,demo:AUTO,pens:true});
+  setConditions(userCond);buildGrads();setRain();
+  if(m==='match'&&matchKind==='pens')startShootout();
+  updPens();$('#comm').classList.add('hidden');try{if('speechSynthesis' in window)speechSynthesis.cancel()}catch(e){}
   M.autoFlow=false;
   for(const p of M.players)initAnim(p);
   setupHUD();updHUD();
@@ -270,15 +292,21 @@ function showHalf(){
 function showFull(){
   phase='full';const a=M.teams[0].score,b=M.teams[1].score,me=M.humanTeam;
   const my=M.teams[me].score,th=M.teams[1-me].score;
-  $('#endTitle').textContent=my>th?'YOU WIN':my<th?'YOU LOSE':'DRAW';
-  $('#endScore').textContent=a+'-'+b;$('#endWho').textContent=M.teams[0].cfg.name+'  v  '+M.teams[1].cfg.name+'  ·  '+DIFFS[M.diff].name;
-  $('#endStats').innerHTML=statsTable();$('#endScr').classList.remove('hidden');
+  let title=my>th?'YOU WIN':my<th?'YOU LOSE':'DRAW',score=a+'-'+b;
+  if(M.so&&M.so.done){const k=M.so.kicks.map(x=>x.filter(Boolean).length);title=M.so.winner===me?'YOU WIN ON PENALTIES':'YOU LOSE ON PENALTIES';score=matchKind==='pens'?k[0]+'-'+k[1]:`${a}-${b} (${k[0]}-${k[1]} PENS)`}
+  $('#endTitle').textContent=title;
+  $('#endScore').textContent=score;$('#endWho').textContent=M.teams[0].cfg.name+'  v  '+M.teams[1].cfg.name+'  ·  '+DIFFS[M.diff].name;
+  $('#endStats').innerHTML=matchKind==='pens'?'':statsTable();$('#endScr').classList.remove('hidden');
 }
 function wireUI(){
   buildTeamSeg();
   applyCam();cam.dbgZoom=ZOOM>1;
   segInit('#teamSeg',v=>userTeam=+v);segInit('#diffSeg',v=>userDiff=+v);segInit('#lenSeg',v=>userLen=+v);
-  $('#playBtn').onclick=()=>{auInit();goFull();play()};
+  // conditions show straight away on the match behind the menu
+  segInit('#condSeg',v=>{userCond=v;setConditions(v);buildGrads();setRain()});
+  segInit('#commSeg',v=>{COMM.mode=v;if(v==='voice'&&'speechSynthesis' in window){try{speechSynthesis.getVoices()}catch(e){}}});
+  $('#playBtn').onclick=()=>{auInit();goFull();matchKind='match';play()};
+  $('#pensBtn').onclick=()=>{auInit();goFull();matchKind='pens';play()};
   const openHow=()=>{sfx.click();$('#how').classList.remove('hidden')};
   $('#howBtn').onclick=openHow;$('#pHowBtn').onclick=openHow;
   $('#howClose').onclick=()=>{sfx.click();$('#how').classList.add('hidden')};

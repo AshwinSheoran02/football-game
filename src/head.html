@@ -45,7 +45,18 @@ button:focus-visible{outline:3px solid var(--lime);outline-offset:3px}
 #tag{position:absolute;left:50%;top:calc(env(safe-area-inset-top) + 58px);transform:translateX(-50%);font-family:Anton,Impact,sans-serif;font-size:15px;letter-spacing:.08em;padding:4px 12px;border-radius:999px;background:var(--red);color:#fff;z-index:5;pointer-events:none;white-space:nowrap;animation:tagIn .5s cubic-bezier(.2,1.5,.4,1)}
 #tag.good{background:var(--lime);color:var(--ink)}#tag.neu{background:#fff;color:var(--ink)}#tag.yel{background:#ffd23f;color:var(--ink)}
 @keyframes tagIn{0%{transform:translateX(-50%) scale(.4);opacity:0}100%{transform:translateX(-50%) scale(1);opacity:1}}
-#hint{position:absolute;left:0;right:0;bottom:calc(env(safe-area-inset-bottom) + 14px);text-align:center;font-family:'Space Mono',monospace;font-weight:700;font-size:13px;letter-spacing:.12em;color:#fff;z-index:5;pointer-events:none;text-shadow:0 2px 6px rgba(0,0,0,.7)}
+#comm{position:absolute;left:50%;bottom:calc(env(safe-area-inset-bottom) + 12px);transform:translateX(-50%);max-width:min(560px,62vw);padding:7px 14px 7px 12px;border-radius:10px;background:rgba(8,13,46,.86);border-left:4px solid var(--lime);font:600 14px/1.3 Archivo,sans-serif;color:#fff;z-index:6;pointer-events:none;text-align:left}
+#comm.show{animation:commIn .35s cubic-bezier(.2,1.4,.4,1)}
+@keyframes commIn{0%{opacity:0;transform:translate(-50%,10px)}100%{opacity:1;transform:translate(-50%,0)}}
+#pens{position:absolute;left:50%;top:calc(env(safe-area-inset-top) + 56px);transform:translateX(-50%);background:rgba(8,13,46,.88);border:2px solid rgba(200,240,49,.5);border-radius:12px;padding:6px 10px;z-index:5;pointer-events:none}
+#pens .pr{display:flex;align-items:center;gap:6px;height:22px}
+#pens span{font-family:Anton,Impact,sans-serif;font-size:15px;width:40px;letter-spacing:.04em}
+#pens i{width:14px;height:14px;border-radius:50%;border:2px solid rgba(255,255,255,.45)}
+#pens i.g{background:#3ee06b;border-color:#3ee06b}#pens i.m{background:#ff4d5e;border-color:#ff4d5e}
+.opts{display:block}
+@media (pointer:coarse){#comm{max-width:44vw;font-size:12px;padding:5px 10px}}
+@media (max-height:820px) and (min-width:640px){.mbody{max-width:700px}.opts{display:grid;grid-template-columns:1fr 1fr;column-gap:14px}.opt.wide{grid-column:1/-1}}
+#hint{position:absolute;left:0;right:0;bottom:calc(env(safe-area-inset-bottom) + 58px);text-align:center;font-family:'Space Mono',monospace;font-weight:700;font-size:13px;letter-spacing:.12em;color:#fff;z-index:5;pointer-events:none;text-shadow:0 2px 6px rgba(0,0,0,.7)}
 /* touch controls */
 #touch{position:absolute;inset:0;z-index:4;pointer-events:none}
 #stick{position:absolute;width:132px;height:132px;border-radius:50%;border:2px solid rgba(255,255,255,.16);background:rgba(8,13,46,.1);transform:translate(-50%,-50%);left:calc(env(safe-area-inset-left) + 110px);bottom:auto;top:calc(100% - 100px)}
@@ -86,7 +97,7 @@ button:focus-visible{outline:3px solid var(--lime);outline-offset:3px}
 .cols dt{font-family:'Space Mono',monospace;font-size:12px;color:#fff;background:rgba(255,255,255,.12);border-radius:6px;padding:1px 6px;align-self:start;white-space:nowrap}
 .cols dd{margin:0;color:#dfe5ff}
 .endc{width:100%;max-width:520px;text-align:center}
-.endc .score{font-family:Anton,Impact,sans-serif;font-size:64px;line-height:1;color:var(--lime);margin:0 0 2px}
+.endc .score{font-family:Anton,Impact,sans-serif;font-size:clamp(34px,8vw,64px);line-height:1;color:var(--lime);margin:0 0 2px}
 .endc .who{color:#cfd7ff;margin:0 0 12px}
 .stats{width:100%;margin:0 0 14px;border-collapse:collapse;font-size:15px}
 .stats td{padding:5px 8px;border-bottom:1px solid rgba(255,255,255,.08)}
@@ -114,6 +125,8 @@ button:focus-visible{outline:3px solid var(--lime);outline-offset:3px}
 <div id="tag" class="hidden"></div>
 <div id="call"><div id="callTxt"></div><div id="callSub"></div></div>
 <div id="hint" class="hidden"></div>
+<div id="comm" class="hidden"></div>
+<div id="pens" class="hidden"><div class="pr"><span id="pn0">BAR</span><i></i><i></i><i></i><i></i><i></i></div><div class="pr"><span id="pn1">RMA</span><i></i><i></i><i></i><i></i><i></i></div></div>
 <div id="touch" class="hidden">
   <div id="stick"><div id="knob"></div></div>
   <div id="tbtns"><button class="tb" id="tbB">SHOOT</button><button class="tb" id="tbA">PASS</button><button class="tb" id="tbY">THROUGH</button></div>
@@ -124,14 +137,15 @@ button:focus-visible{outline:3px solid var(--lime);outline-offset:3px}
   <div class="mbody">
     <h1>BARÇA V MADRID.<br><span class="lime">UNDER THE LIGHTS.</span></h1>
     <p class="sub">Full 11 v 11 under the lights. Keyboard, gamepad or touch.</p>
-    <p class="lbl">YOUR CLUB</p>
-    <div class="seg" id="teamSeg"></div>
-    <p class="lbl">DIFFICULTY</p>
-    <div class="seg" id="diffSeg"><button data-v="0">BEGINNER</button><button data-v="1" class="on">AMATEUR</button><button data-v="2">PRO</button><button data-v="3">WORLD CLASS</button></div>
-    <p class="lbl">HALF LENGTH</p>
-    <div class="seg" id="lenSeg"><button data-v="180" class="on">3 MIN</button><button data-v="300">5 MIN</button><button data-v="480">8 MIN</button></div>
+    <div class="opts">
+      <div class="opt"><p class="lbl">YOUR CLUB</p><div class="seg" id="teamSeg"></div></div>
+      <div class="opt"><p class="lbl">HALF LENGTH</p><div class="seg" id="lenSeg"><button data-v="180" class="on">3 MIN</button><button data-v="300">5 MIN</button><button data-v="480">8 MIN</button></div></div>
+      <div class="opt wide"><p class="lbl">DIFFICULTY</p><div class="seg" id="diffSeg"><button data-v="0">BEGINNER</button><button data-v="1" class="on">AMATEUR</button><button data-v="2">PRO</button><button data-v="3">WORLD CLASS</button></div></div>
+      <div class="opt"><p class="lbl">CONDITIONS</p><div class="seg" id="condSeg"><button data-v="night" class="on">NIGHT</button><button data-v="day">DAY</button><button data-v="rain">RAIN</button><button data-v="snow">SNOW</button></div></div>
+      <div class="opt"><p class="lbl">COMMENTARY</p><div class="seg" id="commSeg"><button data-v="text" class="on">TEXT</button><button data-v="voice">VOICE</button><button data-v="off">OFF</button></div></div>
+    </div>
     <button id="playBtn" class="big">KICK OFF</button>
-    <button id="howBtn" class="ghost">CONTROLS</button>
+    <div class="row2"><button id="pensBtn" class="ghost">PENALTIES</button><button id="howBtn" class="ghost">CONTROLS</button></div>
   </div>
 </div>
 <div id="how" class="screen hidden">
@@ -166,6 +180,7 @@ button:focus-visible{outline:3px solid var(--lime);outline-offset:3px}
         <dt>Space / E</dt><dd>LB: switch player when defending</dd>
         <dt>C</dt><dd>RB</dd>
         <dt>Esc</dt><dd>Pause</dd>
+        <dt>Penalties</dt><dd>Taker: aim up or down with the stick, hold B / → for power (height). Keeper: hold the stick up or down to pick a side</dd>
         <dt>Phone</dt><dd>Push the stick to the rim to sprint. Tap the pitch for a lofted pass there. Defending: Shoot tackles, Pass switches, Through contains</dd>
       </dl></section>
     </div>

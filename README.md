@@ -1,6 +1,8 @@
 # Matchnight
 
-Eleven-a-side football in the browser: FC Barcelona v Real Madrid under the lights. One self-contained `index.html`, canvas 2D, no libraries.
+Eleven-a-side football in the browser: FC Barcelona v Real Madrid. One self-contained `index.html`, canvas 2D, no libraries.
+
+Modes: full matches (drawn games go to a penalty shoot-out) and a penalties-only mode. Conditions: night, day, rain (the ball skids) and snow (the ball holds up, orange ball). Commentary as text or spoken by the browser's voice.
 
 Play it at https://ashwin.top/football-game/
 
@@ -20,10 +22,12 @@ Gamepad: EA FC default layout. Phone: joystick on the left (push to the rim to s
 
 ## Project layout
 
-- `src/core.js`, `src/core2.js`, `src/core3.js`: match simulation at a fixed 240 Hz (ball physics, movement, dribbling, passing, shooting, tackles, keepers, AI, rules). No DOM, so it also runs in Node.
+- `src/core.js`, `src/core2.js`, `src/core3.js`, `src/core4.js`: match simulation at a fixed 240 Hz (ball physics, movement, dribbling, passing, shooting, tackles, keepers, AI, rules). No DOM, so it also runs in Node.
 - `src/rig.js`: skeleton animation (gait cycle, keyed actions, two-bone IK).
 - `src/render.js`: camera, stadium, pitch, players, effects, replays.
+- `src/comms.js`: commentary lines and the spoken voice.
 - `src/ui.js`: input, HUD, menus, match flow and the main loop.
+- `src/core4.js` also holds penalty shoot-outs and the match conditions.
 - `src/head.html`: page markup and styles.
 - `build.sh`: concatenates everything into `index.html`.
 
@@ -38,4 +42,5 @@ node test/pass.mjs      # 15 m and 25 m passes reach the intended teammate
 node test/keeper.mjs    # weak central shots saved, powerful corners beat the keeper
 node test/timed.mjs     # timed finishing changes accuracy
 node test/match.mjs 2 300   # a full AI v AI match, difficulty 0-3, half length in seconds
+node test/shootout.mjs  # shoot-outs finish under the five-then-sudden-death rule
 ```

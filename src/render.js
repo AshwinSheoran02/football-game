@@ -76,6 +76,13 @@ function noise(dur,vol,fq,q,delay=0,type='bandpass'){
   const g=AU.c.createGain();g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.0008,t+dur);
   s.connect(fl);fl.connect(g);g.connect(AU.m);s.start(t,Math.random()*1.5);s.stop(t+dur+.02);
 }
+// rain hiss on the stands, only when it is raining
+function setRain(){
+  if(!AU.c)return;
+  if(!AU.rain){const s=AU.c.createBufferSource();s.buffer=AU.pb;s.loop=true;const hp=AU.c.createBiquadFilter();hp.type='highpass';hp.frequency.value=1800;
+    const lp=AU.c.createBiquadFilter();lp.type='lowpass';lp.frequency.value=7000;const g=AU.c.createGain();g.gain.value=0;s.connect(hp);hp.connect(lp);lp.connect(g);g.connect(AU.m);s.start();AU.rain=g}
+  AU.rain.gain.setTargetAtTime(M.cond==='rain'?.06:0,AU.c.currentTime,.4);
+}
 const sfx={
   kick(p){p=clamp(p,0,1);tone(120,.09,.3+.4*p,'sine',55);noise(.05,.25+.35*p,1500,1.2)},
   touch(){tone(160,.05,.12,'sine',90);noise(.025,.06,900,1)},
@@ -157,10 +164,38 @@ function drawCrowdRow(row){
   }
 }
 let skyG=null,vigG=null;
+// look of each match condition: sky, grass stripes, floodlight strength, vignette
+const LOOKS={
+  night:{sky:['#050822','#111a52'],grass:['#2a9044','#2f9a4a'],apron:'#1d7a3a',flood:1,vig:.5,pool:.07},
+  day:{sky:['#5fb4f2','#cdeeff'],grass:['#3aa84f','#41b257'],apron:'#2f9446',flood:.12,vig:.18,pool:.03},
+  rain:{sky:['#0a0f24','#2a3350'],grass:['#22843d','#268c42'],apron:'#1a6a33',flood:.85,vig:.6,pool:.12},
+  snow:{sky:['#1a2340','#4a5778'],grass:['#9cc6a4','#a6cead'],apron:'#8fb69a',flood:.9,vig:.4,pool:.08}
+};
+const look=()=>LOOKS[M.cond]||LOOKS.night;
 function buildGrads(){
-  skyG=ctx.createLinearGradient(0,0,0,H*.45);skyG.addColorStop(0,'#050822');skyG.addColorStop(1,'#111a52');
+  const L=look();
+  skyG=ctx.createLinearGradient(0,0,0,H*.45);skyG.addColorStop(0,L.sky[0]);skyG.addColorStop(1,L.sky[1]);
   vigG=ctx.createRadialGradient(W/2,H*.55,Math.min(W,H)*.45,W/2,H*.55,Math.max(W,H)*.85);
-  vigG.addColorStop(0,'rgba(4,6,30,0)');vigG.addColorStop(1,'rgba(4,6,30,.5)');
+  vigG.addColorStop(0,'rgba(4,6,30,0)');vigG.addColorStop(1,`rgba(4,6,30,${L.vig})`);
+}
+// rain and snow fall in screen space, in front of everything
+const weather=[];
+function drawWeather(dt){
+  const c=M.cond;if(c!=='rain'&&c!=='snow'){weather.length=0;return}
+  const n=c==='rain'?Math.round(W*H/5200):Math.round(W*H/7000);
+  while(weather.length<n)weather.push({x:Math.random()*W,y:Math.random()*H,s:.6+Math.random()*.8,ph:Math.random()*6.3});
+  weather.length=n;
+  if(c==='rain'){
+    ctx.strokeStyle='rgba(200,215,255,.38)';ctx.lineWidth=1.2;ctx.beginPath();
+    for(const d of weather){d.y+=dt*900*d.s;d.x-=dt*160*d.s;if(d.y>H){d.y-=H+20;d.x=Math.random()*W*1.1}if(d.x<-10)d.x+=W;
+      ctx.moveTo(d.x,d.y);ctx.lineTo(d.x+3.5*d.s,d.y-16*d.s)}
+    ctx.stroke();
+  }else{
+    ctx.fillStyle='rgba(255,255,255,.85)';ctx.beginPath();
+    for(const d of weather){d.y+=dt*45*d.s;d.x+=Math.sin(RT*1.3+d.ph)*dt*22;if(d.y>H){d.y-=H+10;d.x=Math.random()*W}
+      ctx.moveTo(d.x+2*d.s,d.y);ctx.arc(d.x,d.y,2*d.s,0,6.3)}
+    ctx.fill();
+  }
 }
 const SPONS=[['FINAL WHISTLE','#c8f031'],['VOLT ENERGY','#ffffff'],['NORTHLINE BANK','#c8f031'],['KICKSHOP','#ffffff'],['ORBIT AIR','#c8f031'],['PITCHSIDE TV','#ffffff']];
 function wallText(x,y,z,txt,col,hM,sideX){
@@ -176,7 +211,7 @@ function drawStadium(){
   for(const sx of [-1,1]){
     const c=proj(sx*(HL+12),40,HW+34);
     const gr=ctx.createRadialGradient(c.x,c.y,0,c.x,c.y,W*.5);
-    gr.addColorStop(0,'rgba(220,235,255,.32)');gr.addColorStop(.25,'rgba(150,180,255,.09)');gr.addColorStop(1,'rgba(150,180,255,0)');
+    const fl=look().flood;gr.addColorStop(0,`rgba(220,235,255,${.32*fl})`);gr.addColorStop(.25,`rgba(150,180,255,${.09*fl})`);gr.addColorStop(1,'rgba(150,180,255,0)');
     ctx.fillStyle=gr;ctx.fillRect(0,0,W,H);
     ctx.fillStyle='#e9f0ff';for(let i=0;i<6;i++)for(let j=0;j<3;j++){const q=proj(sx*(HL+12)+(i-2.5)*1.6,40+j*1.4,HW+34);ctx.fillRect(q.x-.6*q.s,q.y-.5*q.s,1.2*q.s,1*q.s)}
     const a=proj(sx*(HL+12),0,HW+34),b=proj(sx*(HL+12),39,HW+34);ctx.strokeStyle='#1a2462';ctx.lineWidth=Math.max(2,.8*a.s);ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();
@@ -204,13 +239,14 @@ function drawStadium(){
 // grass with mowing stripes, lines, boards
 let pitchCache=null;
 function drawPitch(){
-  quad([[-HL-16,0,-HW-14],[HL+16,0,-HW-14],[HL+16,0,HW+8],[-HL-16,0,HW+8]],'#1d7a3a');
+  const LK=look();
+  quad([[-HL-16,0,-HW-14],[HL+16,0,-HW-14],[HL+16,0,HW+8],[-HL-16,0,HW+8]],LK.apron);
   // stripes
   const n=20,w=2*HL/n;
-  for(let i=0;i<n;i++){const x0=-HL+i*w;quad([[x0,0,-HW],[x0+w,0,-HW],[x0+w,0,HW],[x0,0,HW]],i%2?'#2f9a4a':'#2a9044')}
+  for(let i=0;i<n;i++){const x0=-HL+i*w;quad([[x0,0,-HW],[x0+w,0,-HW],[x0+w,0,HW],[x0,0,HW]],i%2?LK.grass[1]:LK.grass[0])}
   // light pool
   const c=proj(cam.x,0,0),gr=ctx.createRadialGradient(c.x,c.y,0,c.x,c.y,Math.max(W,H)*.6);
-  gr.addColorStop(0,'rgba(255,255,255,.07)');gr.addColorStop(1,'rgba(255,255,255,0)');ctx.fillStyle=gr;ctx.fillRect(0,0,W,H);
+  gr.addColorStop(0,`rgba(255,255,255,${LK.pool})`);gr.addColorStop(1,'rgba(255,255,255,0)');ctx.fillStyle=gr;ctx.fillRect(0,0,W,H);
   // boards: far touchline and behind goals
   const BZ=HW+4.5;
   quad([[-HL-14,0,BZ],[HL+14,0,BZ],[HL+14,.95,BZ],[-HL-14,.95,BZ]],'#0c1445');
@@ -379,7 +415,7 @@ function drawBall(bx,by,bz){
     for(let i=1;i<tr.length;i++){ctx.strokeStyle=`rgba(255,255,255,${(i/tr.length)*.35})`;ctx.lineWidth=r*1.6*(i/tr.length);ctx.beginPath();ctx.moveTo(tr[i-1].x,tr[i-1].y);ctx.lineTo(tr[i].x,tr[i].y);ctx.stroke()}
   }
   ctx.beginPath();ctx.arc(c.x,c.y,r+1.2,0,7);ctx.fillStyle=OUTL;ctx.fill();
-  ctx.beginPath();ctx.arc(c.x,c.y,r,0,7);ctx.fillStyle='#ffffff';ctx.fill();
+  ctx.beginPath();ctx.arc(c.x,c.y,r,0,7);ctx.fillStyle=M.cond==='snow'?'#ff8a1f':'#ffffff';ctx.fill();
   ctx.save();ctx.beginPath();ctx.arc(c.x,c.y,r,0,7);ctx.clip();
   ctx.fillStyle='#1b1f3a';
   for(let i=0;i<3;i++){const a=ballSpin+i*2.094,ox=Math.cos(a)*r*.62,oy=Math.sin(a*1.3)*r*.45;ctx.beginPath();ctx.arc(c.x+ox,c.y+oy,r*.3,0,7);ctx.fill()}
@@ -521,6 +557,7 @@ function render(dt){
   ents.sort((a,b)=>b.z-a.z);
   for(const e of ents)e.d();
   drawParts(dt);
+  drawWeather(dt);
   if(!RP.on){
     drawAim();
     const tm=M.teams[M.humanTeam];

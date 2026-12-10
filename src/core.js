@@ -9,14 +9,15 @@ const easeOut=t=>1-(1-t)**3,easeIO=t=>t<.5?4*t*t*t:1-((-2*t+2)**3)/2;
 const HL=52.5,HW=34,GW=3.66,GH=2.44,BOXD=16.5,BOXW=20.16,SIXD=5.5,SIXW=9.16,PENX=11,CR=9.15,BR=.11,GRAV=9.81;
 const DT=1/240;
 // ball rolling: dv/dt = -(RC0 + RC1 v)
-const RC0=1.0,RC1=.12,RCC=RC0/RC1;
+// rolling resistance and bounce change with the match conditions (setConditions)
+let RC0=1.0,RC1=.12,RCC=RC0/RC1,BOUNCE=.5,TOUCH_ADJ=0;
 
 // ================= CONFIG: drop real squads in here later =================
 // ratings 1..99. pos must follow the 4-3-3 slot order below.
 const CONFIG={
   formation:'4-3-3',
   teams:[
-    {id:'fcb',name:'FC BARCELONA',short:'BAR',
+    {id:'fcb',name:'FC BARCELONA',short:'BAR',call:'Barça',
       kit:{shirt:'#174d9c',stripe:'#a3123a',trim:'#f2c12e',shorts:'#174d9c',socks:'#a3123a',num:'#f2c12e'},
       gk:{shirt:'#f7e23b',trim:'#1b1b2b',shorts:'#1b1b2b',socks:'#f7e23b',num:'#1b1b2b'},
       players:[
@@ -32,7 +33,7 @@ const CONFIG={
         {n:'Gabriel Jesus',num:9,pos:'ST',pac:80,dri:84,pas:74,sho:80,def:45,sta:80},
         {n:'Lamine Yamal',num:10,pos:'RW',pac:88,dri:93,pas:86,sho:82,def:35,sta:80}
       ]},
-    {id:'rma',name:'REAL MADRID',short:'RMA',
+    {id:'rma',name:'REAL MADRID',short:'RMA',call:'Real Madrid',
       kit:{shirt:'#f4f4f0',trim:'#c9a227',shorts:'#f4f4f0',socks:'#f4f4f0',num:'#1b2558'},
       gk:{shirt:'#ff8a3d',trim:'#1b2558',shorts:'#1b2558',socks:'#ff8a3d',num:'#1b2558'},
       players:[
@@ -98,7 +99,7 @@ function mkPlayer(team,slot,c){
 
 function setupMatch(t0,t1,opts){
   M.T=0;M.events.length=0;M.half=1;M.clock=0;M.halfLen=opts.halfLen||300;M.diff=opts.diff??1;
-  M.humanTeam=opts.human??-1;M.demo=!!opts.demo;M.ball=newBall();M.setp=null;
+  M.humanTeam=opts.human??-1;M.demo=!!opts.demo;M.ball=newBall();M.setp=null;M.so=null;M.pensOnDraw=!!opts.pens;
   M.teams=[t0,t1].map((cfg,i)=>({idx:i,cfg,dir:i?-1:1,score:0,human:M.humanTeam===i,ctrl:null,players:[],presser:null,cover:null,aiT:0,poss:0,lineX:0}));
   M.players=[];
   for(const tm of M.teams){
@@ -195,7 +196,7 @@ function stepBall(b,dt,live){
   b.x+=b.vx*dt;b.y+=b.vy*dt;b.z+=b.vz*dt;
   if(b.y<BR){
     b.y=BR;
-    if(b.vy<-1.2){b.vy=-b.vy*.5;b.vx*=.86;b.vz*=.86;if(live)ev('bounce',{v:-b.vy})}
+    if(b.vy<-1.2){b.vy=-b.vy*BOUNCE;b.vx*=.86;b.vz*=.86;if(live)ev('bounce',{v:-b.vy})}
     else b.vy=0;
   }
   // goal frame and nets
@@ -283,7 +284,7 @@ function receive(p,first){
   if(kicked&&kicked.offside&&kicked.offside.has(p)&&kicked.team===p.team&&M.state==='play'){callOffside(p);return true}
   if(p.queued&&(p.queued.until>M.T)){const q=p.queued;p.queued=null;doAction(p,q,true);return true}
   // heavy touch only on hard balls; a soft pass is always clean
-  const hard=Math.max(0,vr-(intended?23:17))/14;
+  const hard=Math.max(0,vr-(intended?23:17)-TOUCH_ADJ)/14;
   const fail=hard*(1.25-p.r.dri*.55-(intended?.25:0))*(p.isGK?.5:1);
   if(Math.random()<fail){
     const a=Math.atan2(b.vx,b.vz)+rnd(-1.2,1.2),s=vr*rnd(.25,.45);

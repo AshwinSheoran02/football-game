@@ -505,7 +505,7 @@ function shoulder(dt){
 }
 // any loose ball near a foot gets controlled; dribble touches can be poked away
 function ballContacts(){
-  const b=M.ball;if(b.held||M.state!=='play'&&M.state!=='setp'||b.dead)return;
+  const b=M.ball;if(b.held||M.state!=='play'&&M.state!=='setp'||b.dead||M.so)return;
   if(M.state==='setp')return;
   const c=b.owner;
   if(c){
@@ -551,6 +551,11 @@ function foul(p,victim,hard){
 function callOffside(p){ev('offside',{p});setPiece('freekick',other(p.team),p.x,p.z,{offside:true})}
 function checkOut(){
   const b=M.ball;if(M.state!=='play')return;
+  if(M.so){
+    if(b.x>HL+BR*.5&&Math.abs(b.z)<GW&&b.y<GH)soResult(true);
+    else if(Math.abs(b.x)>HL+.15||Math.abs(b.z)>HW+.15)soResult(false,b.lastTouch&&b.lastTouch.isGK?'saved':'wide');
+    return;
+  }
   for(const tm of M.teams){
     const gx=goalX(tm),s=sgn(gx);
     if(s*b.x>HL+BR*.5&&Math.abs(b.z)<GW&&b.y<GH){goal(tm);return}
@@ -690,7 +695,7 @@ let thinkT=0;
 function step(dt){
   M.T+=dt;
   const b=M.ball;
-  if(M.state==='play'){M.clock+=dt;const pt=b.owner?b.owner.team.idx:b.held?b.held.team.idx:M.lastTouchTeam;if(pt>=0)M.stats.poss[pt]+=dt}
+  if(M.state==='play'&&!M.so){M.clock+=dt;const pt=b.owner?b.owner.team.idx:b.held?b.held.team.idx:M.lastTouchTeam;if(pt>=0)M.stats.poss[pt]+=dt}
   thinkT-=dt;
   smoothShape(dt);
   if(thinkT<=0){thinkT=.1;for(const tm of M.teams){teamThink(tm);
@@ -702,8 +707,10 @@ function step(dt){
   }}
   if(M.state==='play'){
     if(!M.demo&&M.humanTeam>=0){const ht=M.teams[M.humanTeam];ht.followT=(ht.followT||0)-dt;if(ht.followT<=0){ht.followT=.1;autoFollow(ht)}}
+    if(M.so)soWatch(dt);
     for(const p of M.players){
       if(p.off)continue;
+      if(M.so){p.mx=p.mz=0;p.sprint=false;continue}
       if(p.human&&M.humanTeam===p.team.idx&&!M.demo)humanControl(p,dt);
       else aiPlayer(p,dt);
       if(p.queued&&p.queued.until<M.T)p.queued=null;
@@ -720,6 +727,10 @@ function step(dt){
     if(human&&sp.t>.45)humanSetPiece(sp);
     // the defending keeper of a human team on a penalty: stick picks a side
     if(M.state==='setp'&&sp.type==='penalty'&&other(sp.team).human&&!M.demo){const s=INP.sz;M.penGuess=Math.abs(s)>.4?sgn(s):0}
+  }else if(M.state==='sowait'){
+    const so=M.so;so.wait-=dt;
+    for(const p of M.players){p.mx=p.mz=0;p.sprint=false}
+    if(so.wait<=0)soNext();
   }else if(M.state==='goal'){
     M.goalT+=dt;
     for(const p of M.players){if(p.off)continue;
@@ -737,10 +748,12 @@ function step(dt){
   else{
     if(b.owner)dribble(b.owner,dt);
     stepBall(b,dt,true);
-    if(M.state==='play'){shoulder(dt);ballContacts();checkOut()}
+    if(M.state==='play'){if(!M.so)shoulder(dt);ballContacts();checkOut()}
   }
   // half / full time
-  if(M.state==='play'&&M.clock>=M.halfLen){
+  if(M.state==='play'&&!M.so&&M.clock>=M.halfLen){
+    // a level game at the end goes to penalties when the match asks for it
+    if(M.half===2&&M.pensOnDraw&&M.teams[0].score===M.teams[1].score){ev('fulltime',{draw:true});startShootout();return}
     M.state=M.half===1?'halftime':'fulltime';ev(M.state);
     if(M.autoFlow&&M.half===1)secondHalf();
   }
@@ -788,7 +801,9 @@ function penaltyKeeperHook(){
   const b=M.ball,k=b.kick;
   if(!k||k.type!=='pen'||k.gkDone)return;k.gkDone=true;
   const tm=other(k.team),g=tm.players[0];
-  let side=M.penGuess&&other(k.team).human&&!M.demo?M.penGuess:(Math.random()<.68?sgn(M.penAim||1):-sgn(M.penAim||1));
+  // the CPU keeper guesses the right side about half the time (less on the easy levels)
+  const right=.5*D(tm).keeper;
+  let side=M.penGuess&&tm.human&&!M.demo?M.penGuess:(Math.random()<right?sgn(M.penAim||1):-sgn(M.penAim||1));
   if(Math.random()<.12)side=0;
   const T=.3;
   g.state='dive';g.stT=0;g.stDur=.9;
