@@ -141,8 +141,8 @@ button:focus-visible{outline:3px solid var(--lime);outline-offset:3px}
       <div class="opt"><p class="lbl">YOUR CLUB</p><div class="seg" id="teamSeg"></div></div>
       <div class="opt"><p class="lbl">HALF LENGTH</p><div class="seg" id="lenSeg"><button data-v="180" class="on">3 MIN</button><button data-v="300">5 MIN</button><button data-v="480">8 MIN</button></div></div>
       <div class="opt wide"><p class="lbl">DIFFICULTY</p><div class="seg" id="diffSeg"><button data-v="0">BEGINNER</button><button data-v="1" class="on">AMATEUR</button><button data-v="2">PRO</button><button data-v="3">WORLD CLASS</button></div></div>
-      <div class="opt"><p class="lbl">CONDITIONS</p><div class="seg" id="condSeg"><button data-v="night" class="on">NIGHT</button><button data-v="day">DAY</button><button data-v="rain">RAIN</button><button data-v="snow">SNOW</button></div></div>
-      <div class="opt"><p class="lbl">COMMENTARY</p><div class="seg" id="commSeg"><button data-v="text" class="on">TEXT</button><button data-v="voice">VOICE</button><button data-v="off">OFF</button></div></div>
+      <div class="opt"><p class="lbl">CONDITIONS</p><div class="seg" id="condSeg"><button data-v="night" class="on">NIGHT</button><button data-v="day">DAY</button><button data-v="rain">RAIN</button></div></div>
+      <div class="opt"><p class="lbl">COMMENTARY</p><div class="seg" id="commSeg"><button data-v="text" class="on">ON</button><button data-v="off">OFF</button></div></div>
     </div>
     <button id="playBtn" class="big">KICK OFF</button>
     <div class="row2"><button id="pensBtn" class="ghost">PENALTIES</button><button id="howBtn" class="ghost">CONTROLS</button></div>
@@ -1799,8 +1799,7 @@ kickBall=function(p,vx,vy,vz,type,extra){_kickBall(p,vx,vy,vz,type,extra);if(typ
 const CONDS={
   night:{name:'NIGHT',RC0:1.0,RC1:.12,bounce:.5,touch:0},
   day:{name:'DAY',RC0:1.0,RC1:.12,bounce:.5,touch:0},
-  rain:{name:'RAIN',RC0:.78,RC1:.1,bounce:.4,touch:3},   // the ball skids on and is harder to kill
-  snow:{name:'SNOW',RC0:1.45,RC1:.17,bounce:.34,touch:1.5} // the ball holds up in the snow
+  rain:{name:'RAIN',RC0:.78,RC1:.1,bounce:.4,touch:3}    // the ball skids on and is harder to kill
 };
 function setConditions(c){
   M.cond=CONDS[c]?c:'night';const k=CONDS[M.cond];
@@ -2395,7 +2394,6 @@ const LOOKS={
   night:{sky:['#050822','#111a52'],grass:['#2a9044','#2f9a4a'],apron:'#1d7a3a',flood:1,vig:.5,pool:.07},
   day:{sky:['#5fb4f2','#cdeeff'],grass:['#3aa84f','#41b257'],apron:'#2f9446',flood:.12,vig:.18,pool:.03},
   rain:{sky:['#0a0f24','#2a3350'],grass:['#22843d','#268c42'],apron:'#1a6a33',flood:.85,vig:.6,pool:.12},
-  snow:{sky:['#1a2340','#4a5778'],grass:['#9cc6a4','#a6cead'],apron:'#8fb69a',flood:.9,vig:.4,pool:.08}
 };
 const look=()=>LOOKS[M.cond]||LOOKS.night;
 function buildGrads(){
@@ -2404,24 +2402,17 @@ function buildGrads(){
   vigG=ctx.createRadialGradient(W/2,H*.55,Math.min(W,H)*.45,W/2,H*.55,Math.max(W,H)*.85);
   vigG.addColorStop(0,'rgba(4,6,30,0)');vigG.addColorStop(1,`rgba(4,6,30,${L.vig})`);
 }
-// rain and snow fall in screen space, in front of everything
+// rain falls in screen space, in front of everything
 const weather=[];
 function drawWeather(dt){
-  const c=M.cond;if(c!=='rain'&&c!=='snow'){weather.length=0;return}
-  const n=c==='rain'?Math.round(W*H/5200):Math.round(W*H/7000);
+  if(M.cond!=='rain'){weather.length=0;return}
+  const n=Math.round(W*H/5200);
   while(weather.length<n)weather.push({x:Math.random()*W,y:Math.random()*H,s:.6+Math.random()*.8,ph:Math.random()*6.3});
   weather.length=n;
-  if(c==='rain'){
-    ctx.strokeStyle='rgba(200,215,255,.38)';ctx.lineWidth=1.2;ctx.beginPath();
-    for(const d of weather){d.y+=dt*900*d.s;d.x-=dt*160*d.s;if(d.y>H){d.y-=H+20;d.x=Math.random()*W*1.1}if(d.x<-10)d.x+=W;
-      ctx.moveTo(d.x,d.y);ctx.lineTo(d.x+3.5*d.s,d.y-16*d.s)}
-    ctx.stroke();
-  }else{
-    ctx.fillStyle='rgba(255,255,255,.85)';ctx.beginPath();
-    for(const d of weather){d.y+=dt*45*d.s;d.x+=Math.sin(RT*1.3+d.ph)*dt*22;if(d.y>H){d.y-=H+10;d.x=Math.random()*W}
-      ctx.moveTo(d.x+2*d.s,d.y);ctx.arc(d.x,d.y,2*d.s,0,6.3)}
-    ctx.fill();
-  }
+  ctx.strokeStyle='rgba(200,215,255,.38)';ctx.lineWidth=1.2;ctx.beginPath();
+  for(const d of weather){d.y+=dt*900*d.s;d.x-=dt*160*d.s;if(d.y>H){d.y-=H+20;d.x=Math.random()*W*1.1}if(d.x<-10)d.x+=W;
+    ctx.moveTo(d.x,d.y);ctx.lineTo(d.x+3.5*d.s,d.y-16*d.s)}
+  ctx.stroke();
 }
 const SPONS=[['FINAL WHISTLE','#c8f031'],['VOLT ENERGY','#ffffff'],['NORTHLINE BANK','#c8f031'],['KICKSHOP','#ffffff'],['ORBIT AIR','#c8f031'],['PITCHSIDE TV','#ffffff']];
 function wallText(x,y,z,txt,col,hM,sideX){
@@ -2641,7 +2632,7 @@ function drawBall(bx,by,bz){
     for(let i=1;i<tr.length;i++){ctx.strokeStyle=`rgba(255,255,255,${(i/tr.length)*.35})`;ctx.lineWidth=r*1.6*(i/tr.length);ctx.beginPath();ctx.moveTo(tr[i-1].x,tr[i-1].y);ctx.lineTo(tr[i].x,tr[i].y);ctx.stroke()}
   }
   ctx.beginPath();ctx.arc(c.x,c.y,r+1.2,0,7);ctx.fillStyle=OUTL;ctx.fill();
-  ctx.beginPath();ctx.arc(c.x,c.y,r,0,7);ctx.fillStyle=M.cond==='snow'?'#ff8a1f':'#ffffff';ctx.fill();
+  ctx.beginPath();ctx.arc(c.x,c.y,r,0,7);ctx.fillStyle='#ffffff';ctx.fill();
   ctx.save();ctx.beginPath();ctx.arc(c.x,c.y,r,0,7);ctx.clip();
   ctx.fillStyle='#1b1f3a';
   for(let i=0;i<3;i++){const a=ballSpin+i*2.094,ox=Math.cos(a)*r*.62,oy=Math.sin(a*1.3)*r*.45;ctx.beginPath();ctx.arc(c.x+ox,c.y+oy,r*.3,0,7);ctx.fill()}
@@ -2794,7 +2785,7 @@ function render(dt){
   if(RP.on){ctx.fillStyle='rgba(8,13,46,.85)';roundRect(14,H-44,120,28,8);ctx.fill();ctx.fillStyle='#e5334f';ctx.beginPath();ctx.arc(30,H-30,5,0,7);ctx.fill();ctx.font='14px Anton, Impact, sans-serif';ctx.fillStyle='#fff';ctx.textAlign='left';ctx.textBaseline='middle';ctx.fillText('REPLAY  ·  ANY KEY',42,H-29)}
 }
 // ================= COMMENTARY: a line by the scoreboard, optionally spoken =================
-const COMM={mode:'text',last:0,lastKey:'',lastShot:null,voice:null,used:{}};
+const COMM={mode:'text',last:0,lastKey:'',lastShot:null,used:{}};
 const callName=tm=>tm.cfg.call||tm.cfg.name;
 const LINES={
   kickoff:['And we are under way: {t} get us started.','Kick-off! {t} against {o}, here we go.','The referee blows and {t} set off.'],
@@ -2843,17 +2834,6 @@ function commSay(key,o={},prio=1){
   COMM.last=now;
   const el=$('#comm');el.textContent=txt;el.classList.remove('hidden','show');void el.offsetWidth;el.classList.add('show');
   clearTimeout(COMM.hideT);COMM.hideT=setTimeout(()=>el.classList.add('hidden'),3400);
-  if(COMM.mode==='voice'&&'speechSynthesis' in window){
-    try{
-      if(prio>=2)speechSynthesis.cancel();
-      else if(speechSynthesis.speaking)return;
-      const u=new SpeechSynthesisUtterance(txt.replace(/!/g,'! '));
-      if(!COMM.voice){const vs=speechSynthesis.getVoices();COMM.voice=vs.find(v=>/en-GB/i.test(v.lang))||vs.find(v=>/^en/i.test(v.lang))||null}
-      if(COMM.voice)u.voice=COMM.voice;
-      u.rate=prio>=2?1.15:1.05;u.pitch=prio>=2?1.15:1;u.volume=.9;
-      speechSynthesis.speak(u);
-    }catch(e){}
-  }
 }
 // turn match events into commentary
 function commEvent(e){
@@ -3171,7 +3151,7 @@ function startMatch(m){
   setupMatch(t0,t1,m==='demo'?{human:-1,demo:true,halfLen:240,diff:2}:{human:userTeam,halfLen:userLen,diff:userDiff,demo:AUTO,pens:true});
   setConditions(userCond);buildGrads();setRain();
   if(m==='match'&&matchKind==='pens')startShootout();
-  updPens();$('#comm').classList.add('hidden');try{if('speechSynthesis' in window)speechSynthesis.cancel()}catch(e){}
+  updPens();$('#comm').classList.add('hidden');
   M.autoFlow=false;
   for(const p of M.players)initAnim(p);
   setupHUD();updHUD();
@@ -3204,7 +3184,7 @@ function wireUI(){
   segInit('#teamSeg',v=>userTeam=+v);segInit('#diffSeg',v=>userDiff=+v);segInit('#lenSeg',v=>userLen=+v);
   // conditions show straight away on the match behind the menu
   segInit('#condSeg',v=>{userCond=v;setConditions(v);buildGrads();setRain()});
-  segInit('#commSeg',v=>{COMM.mode=v;if(v==='voice'&&'speechSynthesis' in window){try{speechSynthesis.getVoices()}catch(e){}}});
+  segInit('#commSeg',v=>{COMM.mode=v});
   $('#playBtn').onclick=()=>{auInit();goFull();matchKind='match';play()};
   $('#pensBtn').onclick=()=>{auInit();goFull();matchKind='pens';play()};
   const openHow=()=>{sfx.click();$('#how').classList.remove('hidden')};

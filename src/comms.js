@@ -1,5 +1,5 @@
 // ================= COMMENTARY: a line by the scoreboard, optionally spoken =================
-const COMM={mode:'text',last:0,lastKey:'',lastShot:null,voice:null,used:{}};
+const COMM={mode:'text',last:0,lastKey:'',lastShot:null,used:{}};
 const callName=tm=>tm.cfg.call||tm.cfg.name;
 const LINES={
   kickoff:['And we are under way: {t} get us started.','Kick-off! {t} against {o}, here we go.','The referee blows and {t} set off.'],
@@ -48,17 +48,6 @@ function commSay(key,o={},prio=1){
   COMM.last=now;
   const el=$('#comm');el.textContent=txt;el.classList.remove('hidden','show');void el.offsetWidth;el.classList.add('show');
   clearTimeout(COMM.hideT);COMM.hideT=setTimeout(()=>el.classList.add('hidden'),3400);
-  if(COMM.mode==='voice'&&'speechSynthesis' in window){
-    try{
-      if(prio>=2)speechSynthesis.cancel();
-      else if(speechSynthesis.speaking)return;
-      const u=new SpeechSynthesisUtterance(txt.replace(/!/g,'! '));
-      if(!COMM.voice){const vs=speechSynthesis.getVoices();COMM.voice=vs.find(v=>/en-GB/i.test(v.lang))||vs.find(v=>/^en/i.test(v.lang))||null}
-      if(COMM.voice)u.voice=COMM.voice;
-      u.rate=prio>=2?1.15:1.05;u.pitch=prio>=2?1.15:1;u.volume=.9;
-      speechSynthesis.speak(u);
-    }catch(e){}
-  }
 }
 // turn match events into commentary
 function commEvent(e){

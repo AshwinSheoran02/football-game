@@ -169,7 +169,6 @@ const LOOKS={
   night:{sky:['#050822','#111a52'],grass:['#2a9044','#2f9a4a'],apron:'#1d7a3a',flood:1,vig:.5,pool:.07},
   day:{sky:['#5fb4f2','#cdeeff'],grass:['#3aa84f','#41b257'],apron:'#2f9446',flood:.12,vig:.18,pool:.03},
   rain:{sky:['#0a0f24','#2a3350'],grass:['#22843d','#268c42'],apron:'#1a6a33',flood:.85,vig:.6,pool:.12},
-  snow:{sky:['#1a2340','#4a5778'],grass:['#9cc6a4','#a6cead'],apron:'#8fb69a',flood:.9,vig:.4,pool:.08}
 };
 const look=()=>LOOKS[M.cond]||LOOKS.night;
 function buildGrads(){
@@ -178,24 +177,17 @@ function buildGrads(){
   vigG=ctx.createRadialGradient(W/2,H*.55,Math.min(W,H)*.45,W/2,H*.55,Math.max(W,H)*.85);
   vigG.addColorStop(0,'rgba(4,6,30,0)');vigG.addColorStop(1,`rgba(4,6,30,${L.vig})`);
 }
-// rain and snow fall in screen space, in front of everything
+// rain falls in screen space, in front of everything
 const weather=[];
 function drawWeather(dt){
-  const c=M.cond;if(c!=='rain'&&c!=='snow'){weather.length=0;return}
-  const n=c==='rain'?Math.round(W*H/5200):Math.round(W*H/7000);
+  if(M.cond!=='rain'){weather.length=0;return}
+  const n=Math.round(W*H/5200);
   while(weather.length<n)weather.push({x:Math.random()*W,y:Math.random()*H,s:.6+Math.random()*.8,ph:Math.random()*6.3});
   weather.length=n;
-  if(c==='rain'){
-    ctx.strokeStyle='rgba(200,215,255,.38)';ctx.lineWidth=1.2;ctx.beginPath();
-    for(const d of weather){d.y+=dt*900*d.s;d.x-=dt*160*d.s;if(d.y>H){d.y-=H+20;d.x=Math.random()*W*1.1}if(d.x<-10)d.x+=W;
-      ctx.moveTo(d.x,d.y);ctx.lineTo(d.x+3.5*d.s,d.y-16*d.s)}
-    ctx.stroke();
-  }else{
-    ctx.fillStyle='rgba(255,255,255,.85)';ctx.beginPath();
-    for(const d of weather){d.y+=dt*45*d.s;d.x+=Math.sin(RT*1.3+d.ph)*dt*22;if(d.y>H){d.y-=H+10;d.x=Math.random()*W}
-      ctx.moveTo(d.x+2*d.s,d.y);ctx.arc(d.x,d.y,2*d.s,0,6.3)}
-    ctx.fill();
-  }
+  ctx.strokeStyle='rgba(200,215,255,.38)';ctx.lineWidth=1.2;ctx.beginPath();
+  for(const d of weather){d.y+=dt*900*d.s;d.x-=dt*160*d.s;if(d.y>H){d.y-=H+20;d.x=Math.random()*W*1.1}if(d.x<-10)d.x+=W;
+    ctx.moveTo(d.x,d.y);ctx.lineTo(d.x+3.5*d.s,d.y-16*d.s)}
+  ctx.stroke();
 }
 const SPONS=[['FINAL WHISTLE','#c8f031'],['VOLT ENERGY','#ffffff'],['NORTHLINE BANK','#c8f031'],['KICKSHOP','#ffffff'],['ORBIT AIR','#c8f031'],['PITCHSIDE TV','#ffffff']];
 function wallText(x,y,z,txt,col,hM,sideX){
@@ -415,7 +407,7 @@ function drawBall(bx,by,bz){
     for(let i=1;i<tr.length;i++){ctx.strokeStyle=`rgba(255,255,255,${(i/tr.length)*.35})`;ctx.lineWidth=r*1.6*(i/tr.length);ctx.beginPath();ctx.moveTo(tr[i-1].x,tr[i-1].y);ctx.lineTo(tr[i].x,tr[i].y);ctx.stroke()}
   }
   ctx.beginPath();ctx.arc(c.x,c.y,r+1.2,0,7);ctx.fillStyle=OUTL;ctx.fill();
-  ctx.beginPath();ctx.arc(c.x,c.y,r,0,7);ctx.fillStyle=M.cond==='snow'?'#ff8a1f':'#ffffff';ctx.fill();
+  ctx.beginPath();ctx.arc(c.x,c.y,r,0,7);ctx.fillStyle='#ffffff';ctx.fill();
   ctx.save();ctx.beginPath();ctx.arc(c.x,c.y,r,0,7);ctx.clip();
   ctx.fillStyle='#1b1f3a';
   for(let i=0;i<3;i++){const a=ballSpin+i*2.094,ox=Math.cos(a)*r*.62,oy=Math.sin(a*1.3)*r*.45;ctx.beginPath();ctx.arc(c.x+ox,c.y+oy,r*.3,0,7);ctx.fill()}

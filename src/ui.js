@@ -271,7 +271,7 @@ function startMatch(m){
   setupMatch(t0,t1,m==='demo'?{human:-1,demo:true,halfLen:240,diff:2}:{human:userTeam,halfLen:userLen,diff:userDiff,demo:AUTO,pens:true});
   setConditions(userCond);buildGrads();setRain();
   if(m==='match'&&matchKind==='pens')startShootout();
-  updPens();$('#comm').classList.add('hidden');try{if('speechSynthesis' in window)speechSynthesis.cancel()}catch(e){}
+  updPens();$('#comm').classList.add('hidden');
   M.autoFlow=false;
   for(const p of M.players)initAnim(p);
   setupHUD();updHUD();
@@ -304,7 +304,7 @@ function wireUI(){
   segInit('#teamSeg',v=>userTeam=+v);segInit('#diffSeg',v=>userDiff=+v);segInit('#lenSeg',v=>userLen=+v);
   // conditions show straight away on the match behind the menu
   segInit('#condSeg',v=>{userCond=v;setConditions(v);buildGrads();setRain()});
-  segInit('#commSeg',v=>{COMM.mode=v;if(v==='voice'&&'speechSynthesis' in window){try{speechSynthesis.getVoices()}catch(e){}}});
+  segInit('#commSeg',v=>{COMM.mode=v});
   $('#playBtn').onclick=()=>{auInit();goFull();matchKind='match';play()};
   $('#pensBtn').onclick=()=>{auInit();goFull();matchKind='pens';play()};
   const openHow=()=>{sfx.click();$('#how').classList.remove('hidden')};

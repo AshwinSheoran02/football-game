@@ -2,7 +2,7 @@
 
 Eleven-a-side football in the browser: FC Barcelona v Real Madrid. One self-contained `index.html`, canvas 2D, no libraries.
 
-Modes: full matches (drawn games go to a penalty shoot-out) and a penalties-only mode. Conditions: night, day, rain (the ball skids) and snow (the ball holds up, orange ball). Commentary as text or spoken by the browser's voice.
+Modes: full matches (drawn games go to a penalty shoot-out) and a penalties-only mode. Conditions: night, day and rain (the ball skids). Commentary on or off.
 
 Play it at https://ashwin.top/football-game/
 

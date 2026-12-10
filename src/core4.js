@@ -3,8 +3,7 @@
 const CONDS={
   night:{name:'NIGHT',RC0:1.0,RC1:.12,bounce:.5,touch:0},
   day:{name:'DAY',RC0:1.0,RC1:.12,bounce:.5,touch:0},
-  rain:{name:'RAIN',RC0:.78,RC1:.1,bounce:.4,touch:3},   // the ball skids on and is harder to kill
-  snow:{name:'SNOW',RC0:1.45,RC1:.17,bounce:.34,touch:1.5} // the ball holds up in the snow
+  rain:{name:'RAIN',RC0:.78,RC1:.1,bounce:.4,touch:3}    // the ball skids on and is harder to kill
 };
 function setConditions(c){
   M.cond=CONDS[c]?c:'night';const k=CONDS[M.cond];
