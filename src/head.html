@@ -17,7 +17,8 @@
 html,body{margin:0;height:100%;background:var(--navy);color:#fff;font:600 16px/1.4 Archivo,system-ui,sans-serif;overflow:hidden;overscroll-behavior:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 #app{position:fixed;inset:0}
-#cv{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block}
+#cv,#cvBack,#cvGl{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block}
+#cvBack,#cvGl{pointer-events:none}
 .hidden{display:none!important}
 button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
 button:focus-visible{outline:3px solid var(--lime);outline-offset:3px}
@@ -116,7 +117,7 @@ button:focus-visible{outline:3px solid var(--lime);outline-offset:3px}
 </head>
 <body>
 <div id="app">
-<canvas id="cv"></canvas>
+<canvas id="cvBack"></canvas><canvas id="cvGl"></canvas><canvas id="cv"></canvas>
 <div id="hud" class="hidden">
   <button id="pauseBtn" class="rbtn" aria-label="Pause"><svg viewBox="0 0 20 20"><rect x="4" y="3" width="4" height="14" rx="1.5"/><rect x="12" y="3" width="4" height="14" rx="1.5"/></svg></button>
   <div id="board"><div class="tm"><i class="chip" id="c0"></i><span id="n0">BAR</span></div><div class="sc" id="sc">0 - 0</div><div class="tm"><span id="n1">RMA</span><i class="chip" id="c1"></i></div><div class="clk" id="clk">00:00</div></div>

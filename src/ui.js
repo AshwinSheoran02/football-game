@@ -329,7 +329,7 @@ function goFull(){
 function measureHud(){const h=$('#hud');hudTop=h.classList.contains('hidden')?0:$('#board').getBoundingClientRect().bottom}
 function resize(){
   W=innerWidth;H=innerHeight;measureHud();DPR=Math.min(devicePixelRatio||1,W*H>600000?1.5:2);
-  cv.width=Math.round(W*DPR);cv.height=Math.round(H*DPR);buildGrads();
+  cv.width=cvBack.width=Math.round(W*DPR);cv.height=cvBack.height=Math.round(H*DPR);buildGrads();
 }
 addEventListener('resize',resize);
 let lastF=performance.now(),fpsA=60;
@@ -368,6 +368,6 @@ function frame(now){
   updCamera(rdt);
   render(rdt);
 }
-buildCrowd();resize();wireUI();startMatch('demo');
-window.__dbg={M,startMatch,CONFIG,INP,cam,get fps(){return fpsA}};
+buildCrowd();resize();gxInit();wireUI();startMatch('demo');
+window.__dbg={M,startMatch,CONFIG,INP,cam,GX,get fps(){return fpsA}};
 requestAnimationFrame(frame);

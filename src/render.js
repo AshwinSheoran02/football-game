@@ -1,6 +1,8 @@
 // ================= RENDER: broadcast camera, stadium, pitch, players =================
 const $=s=>document.querySelector(s);
-const cv=$('#cv'),ctx=cv.getContext('2d',{alpha:false});
+// three layers: stadium behind, the WebGL ground in the middle, everything else in front
+const cv=$('#cv'),cvBack=$('#cvBack'),fctx=cv.getContext('2d'),bctx=cvBack.getContext('2d',{alpha:false});
+let ctx=fctx;
 const OUTL='#0b1030';
 let W=0,H=0,DPR=1,RT=0;
 // Tele Broadcast: fixed rail high in the main stand, panning along the touchline
@@ -231,14 +233,16 @@ function drawStadium(){
 // grass with mowing stripes, lines, boards
 let pitchCache=null;
 function drawPitch(){
-  const LK=look();
-  quad([[-HL-16,0,-HW-14],[HL+16,0,-HW-14],[HL+16,0,HW+8],[-HL-16,0,HW+8]],LK.apron);
-  // stripes
-  const n=20,w=2*HL/n;
-  for(let i=0;i<n;i++){const x0=-HL+i*w;quad([[x0,0,-HW],[x0+w,0,-HW],[x0+w,0,HW],[x0,0,HW]],i%2?LK.grass[1]:LK.grass[0])}
-  // light pool
-  const c=proj(cam.x,0,0),gr=ctx.createRadialGradient(c.x,c.y,0,c.x,c.y,Math.max(W,H)*.6);
-  gr.addColorStop(0,`rgba(255,255,255,${LK.pool})`);gr.addColorStop(1,'rgba(255,255,255,0)');ctx.fillStyle=gr;ctx.fillRect(0,0,W,H);
+  const LK=look(),gpu=gxDraw(dtFrame);
+  if(!gpu){
+    quad([[-HL-16,0,-HW-14],[HL+16,0,-HW-14],[HL+16,0,HW+8],[-HL-16,0,HW+8]],LK.apron);
+    // stripes
+    const n=20,w=2*HL/n;
+    for(let i=0;i<n;i++){const x0=-HL+i*w;quad([[x0,0,-HW],[x0+w,0,-HW],[x0+w,0,HW],[x0,0,HW]],i%2?LK.grass[1]:LK.grass[0])}
+    // light pool
+    const c=proj(cam.x,0,0),gr=ctx.createRadialGradient(c.x,c.y,0,c.x,c.y,Math.max(W,H)*.6);
+    gr.addColorStop(0,`rgba(255,255,255,${LK.pool})`);gr.addColorStop(1,'rgba(255,255,255,0)');ctx.fillStyle=gr;ctx.fillRect(0,0,W,H);
+  }
   // boards: far touchline and behind goals
   const BZ=HW+4.5;
   quad([[-HL-14,0,BZ],[HL+14,0,BZ],[HL+14,.95,BZ],[-HL-14,.95,BZ]],'#0c1445');
@@ -250,6 +254,7 @@ function drawPitch(){
     quad([[x,.88,-HW-6],[x,.88,HW+4.5],[x,.95,HW+4.5],[x,.95,-HW-6]],'#c8f031');
     for(let i=0;i<4;i++)wallText(x-sd*.03,.47,-HW+5+i*16,SPONS[(i+sd+6)%SPONS.length][0],SPONS[(i+2)%SPONS.length][1],.95,1);
   }
+  if(gpu)return;
   // lines (quads on the ground so they foreshorten)
   const L=[],lw=.12;
   const seg=(x0,z0,x1,z1)=>{const dx=x1-x0,dz=z1-z0,l=Math.hypot(dx,dz),nx=-dz/l*lw/2,nz=dx/l*lw/2;L.push([[x0+nx,z0+nz],[x1+nx,z1+nz],[x1-nx,z1-nz],[x0-nx,z0-nz]])};
@@ -298,8 +303,8 @@ function goalParts(gi){
     for(let k=0;k<=6;k++){const t=k/6;const a=proj(gx+s*ND*t,0,GW),b=proj(gx+s*ND*t*(.75),GH,GW);ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y)}
     ctx.stroke();
     post(gx,GW);
-    // net shadow
-    quad([[gx,0,-GW],[gx+s*ND,0,-GW],[gx+s*ND,0,GW],[gx,0,GW]],'rgba(4,30,14,.18)');
+    // net shadow (the ground shader draws its own)
+    if(!GX.ok)quad([[gx,0,-GW],[gx+s*ND,0,-GW],[gx+s*ND,0,GW],[gx,0,GW]],'rgba(4,30,14,.18)');
   }});
   out.push({z:0,d:()=>{const a=proj(gx,GH,-GW),b=proj(gx,GH,GW),w=Math.max(2.5,.12*a.s);ctx.strokeStyle=OUTL;ctx.lineWidth=w+2;ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();ctx.strokeStyle='#fff';ctx.lineWidth=w;ctx.stroke()}});
   out.push({z:-GW,d:()=>{
@@ -344,6 +349,7 @@ function drawPlayer(p,J){
     const sock=mixP(kn,an,.12);
     drawGroup([[hip,kn,.14*S,a.skin],[kn,an,.11*S,k.socks],[an,toe,.1*S,a.boot]],ol);
     drawGroup([[hip,kn,.135*S,a.skin,1],[sock,an,.112*S,k.socks,1],[an,toe,.1*S,a.boot,1],[mixP(an,toe,.55),toe,.06*S,a.boot==='#14172b'?k.trim:'#14172b',1]],0);
+    skinSegs([[hip,mixP(hip,kn,.96),.135*S,a.skin]]);kitSegs([[sock,an,.112*S,k.socks]]);
   };
   // both legs, then the shorts over the thighs, as one unit behind the torso
   const lOrd=P(J.kL).zc>P(J.kR).zc?[1,0]:[0,1];
@@ -351,12 +357,15 @@ function drawPlayer(p,J){
   const lower=()=>{
     leg(lOrd[0]);leg(lOrd[1]);
     drawGroup([[J.hipL,J.hipR,.21*S,k.shorts],[J.hipR,mixP(J.hipR,J.kR,.42),.185*S,k.shorts],[J.hipL,mixP(J.hipL,J.kL,.42),.185*S,k.shorts]],ol);
+    kitSegs([[J.hipR,mixP(J.hipR,J.kR,.42),.185*S,k.shorts],[J.hipL,mixP(J.hipL,J.kL,.42),.185*S,k.shorts]]);
   };
   parts.push({z:pc.zc+.05,d:lower});
   const arm=i=>()=>{
     const sh=i?J.shL:J.shR,el=i?J.eL:J.eR,hd=i?J.hL:J.hR;
     drawGroup([[sh,el,.095*S,p.isGK?k.shirt:a.skin],[el,hd,.085*S,p.isGK?k.shirt:a.skin],[hd,hd,p.isGK?.14*S:.11*S,glove]],ol);
-    drawGroup([[sh,mixP(sh,el,.5),.12*S,k.shirt,1]],0);
+    if(p.isGK)kitSegs([[sh,el,.095*S,k.shirt],[el,mixP(el,hd,.85),.085*S,k.shirt]]);
+    else skinSegs([[mixP(sh,el,.4),el,.095*S,a.skin],[el,mixP(el,hd,.88),.085*S,a.skin]]);
+    drawGroup([[sh,mixP(sh,el,.5),.12*S,k.shirt,1]],0);kitSegs([[sh,mixP(sh,el,.5),.12*S,k.shirt]]);
   };
   parts.push({z:(P(J.eR).zc+P(J.hR).zc)/2,d:arm(0)});
   parts.push({z:(P(J.eL).zc+P(J.hL).zc)/2,d:arm(1)});
@@ -364,12 +373,13 @@ function drawPlayer(p,J){
     polyW([J.shL,J.shR,J.wR,J.wL],.14*S,k.shirt,ol);
     // striped shirts (blaugrana)
     if(k.stripe&&!p.isGK){const sg=[];for(const t of [.2,.5,.8])sg.push([mixP(mixP(J.shL,J.shR,t),mixP(J.wL,J.wR,t),.06),mixP(mixP(J.shL,J.shR,t),mixP(J.wL,J.wR,t),.98),.06*S,k.stripe,1]);drawGroup(sg,0)}
+    torsoLight([J.shL,J.shR,J.wR,J.wL]);
     // back number when we see his back
     const back=P(vadd(J.neck,vmul(J.ff,.2))).zc>P(J.neck).zc;
     const c=P(mixP(J.neck,J.pel,.45));
     if(back&&c.s>9){ctx.font=`${Math.round(.26*S*c.s)}px Anton, Impact, sans-serif`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle=k.num;ctx.fillText(p.num,c.x,c.y)}
     drawGroup([[mixP(J.shL,J.neck,.55),mixP(J.shR,J.neck,.55),.035*S,k.trim,1]],0);
-    drawGroup([[J.neck,J.head,.08*S,a.skin]],ol);
+    drawGroup([[J.neck,J.head,.08*S,a.skin]],ol);skinSegs([[J.neck,mixP(J.neck,J.head,.7),.08*S,a.skin]]);
     drawHead(p,J,ol);
   };
   parts.push({z:(P(J.shL).zc+P(J.shR).zc)/2,d:torso});
@@ -380,6 +390,14 @@ function drawHead(p,J,ol){
   const a=p.anim,c=P(J.head),r=Math.max(2,.125*S*c.s);
   ctx.beginPath();ctx.arc(c.x,c.y,r+ol,0,7);ctx.fillStyle=OUTL;ctx.fill();
   ctx.beginPath();ctx.arc(c.x,c.y,r,0,7);ctx.fillStyle=a.skin;ctx.fill();
+  if(r>3){
+    // subsurface scattering: shadow side, a warm red rim where light bleeds through the skin, lit side
+    const T=tones(a.skin);ctx.save();ctx.beginPath();ctx.arc(c.x,c.y,r,0,7);ctx.clip();
+    ctx.fillStyle=T.dark;ctx.fillRect(c.x-r-1,c.y-r-1,2*r+2,2*r+2);
+    ctx.fillStyle=T.sss;ctx.beginPath();ctx.arc(c.x+KL.x*r*.14,c.y+KL.y*r*.14,r*.93,0,7);ctx.fill();
+    ctx.fillStyle=T.lit;ctx.beginPath();ctx.arc(c.x+KL.x*r*.26,c.y+KL.y*r*.26,r*.78,0,7);ctx.fill();
+    ctx.restore();
+  }
   if(a.hairStyle<3){
     const hc=P(vadd(J.head,V(-J.hf.x*.05*S,(a.hairStyle===2?.07:.05)*S,-J.hf.z*.05*S)));
     ctx.save();ctx.beginPath();ctx.arc(c.x,c.y,r+.4,0,7);ctx.clip();
@@ -393,7 +411,17 @@ function drawHead(p,J,ol){
   }
   ctx.strokeStyle=OUTL;ctx.lineWidth=ol;ctx.beginPath();ctx.arc(c.x,c.y,r,0,7);ctx.stroke();
 }
+// lit band on the torso: the polygon minus a copy of itself pushed away from the light
+function torsoLight(pts){
+  const pr=pts.map(P);const w=Math.hypot(pr[0].x-pr[1].x,pr[0].y-pr[1].y);if(w<5)return;
+  const d=w*.24,ox=-KL.x*d,oy=-KL.y*d;
+  ctx.save();ctx.beginPath();pr.forEach((q,i)=>i?ctx.lineTo(q.x,q.y):ctx.moveTo(q.x,q.y));ctx.closePath();ctx.clip();
+  ctx.beginPath();pr.forEach((q,i)=>i?ctx.lineTo(q.x,q.y):ctx.moveTo(q.x,q.y));ctx.closePath();
+  pr.forEach((q,i)=>i?ctx.lineTo(q.x+ox,q.y+oy):ctx.moveTo(q.x+ox,q.y+oy));ctx.closePath();
+  ctx.fillStyle='rgba(255,255,255,.17)';ctx.fill('evenodd');ctx.restore();
+}
 function drawPlayerShadow(p,J){
+  if(GX.ok)return;
   useS(p);
   const x=J?J.pel.x:p.x,z=J?J.pel.z:p.z;
   shadow(x+.35,z+.2,.45*S,.3*S,.22);
@@ -525,10 +553,10 @@ function replayJ(i,A,B,u){
 // ---------- frame ----------
 let dtFrame=0;
 function render(dt){
-  ctx.setTransform(DPR,0,0,DPR,0,0);ctx.lineCap='round';ctx.lineJoin='round';
+  ctx=bctx;ctx.setTransform(DPR,0,0,DPR,0,0);
+  ctx=fctx;ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,cv.width,cv.height);ctx.setTransform(DPR,0,0,DPR,0,0);ctx.lineCap='round';ctx.lineJoin='round';
   cam.ox=(Math.random()-.5)*cam.shake;cam.oy=(Math.random()-.5)*cam.shake;cam.shake*=Math.pow(.02,dt);
-  fitCam();
-  drawStadium();drawPitch();
+  fitCam();updKeyLight();dtFrame=dt;
   // scene: from replay snapshot or live
   let Js=null,bx=M.ball.x,by=M.ball.y,bz=M.ball.z,offs=null;
   if(RP.on&&RP.list.length>1){
@@ -536,14 +564,13 @@ function render(dt){
     Js=M.players.map((p,k)=>replayJ(k,A0,B0,u));bx=lerp(A0.bx,B0.bx,u);by=lerp(A0.by,B0.by,u);bz=lerp(A0.bz,B0.bz,u);
     offs=M.players.map((p,k)=>A0.pl[M.players.length*JN.length*3+k]>0);
   }
+  const vis=[];
+  M.players.forEach((p,k)=>{if(offs?offs[k]:p.off)return;const J=Js?Js[k]:p.anim.J;if(J.pel)vis.push([p,J])});
+  gxScene(vis,bx,by,bz);
+  ctx=bctx;drawStadium();ctx=fctx;drawPitch();
   const ents=[...goalParts(0),...goalParts(1),...flagParts()];
-  M.players.forEach((p,k)=>{
-    if(offs?offs[k]:p.off)return;
-    const J=Js?Js[k]:p.anim.J;if(!J.pel)return;
-    drawPlayerShadow(p,J);
-    ents.push({z:J.pel.z,d:()=>drawPlayer(p,J)});
-  });
-  shadow(bx,bz,.2*(1+by*.06),.15*(1+by*.06),clamp(.4-by*.04,.1,.4));
+  for(const [p,J] of vis){drawPlayerShadow(p,J);ents.push({z:J.pel.z,d:()=>drawPlayer(p,J)})}
+  if(!GX.ok)shadow(bx,bz,.2*(1+by*.06),.15*(1+by*.06),clamp(.4-by*.04,.1,.4));
   if(!RP.on)drawBallMarkers(bx,by,bz);
   ents.push({z:bz-.05,d:()=>drawBall(bx,by,bz)});
   ents.sort((a,b)=>b.z-a.z);

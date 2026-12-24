@@ -1,8 +1,10 @@
 # Matchnight
 
-Eleven-a-side football in the browser: FC Barcelona v Real Madrid. One self-contained `index.html`, canvas 2D, no libraries.
+Eleven-a-side football in the browser: FC Barcelona v Real Madrid. One self-contained `index.html`, canvas 2D plus a WebGL2 pass for the pitch, no libraries.
 
 Modes: full matches (drawn games go to a penalty shoot-out) and a penalties-only mode. Conditions: night, day and rain (the ball skids). Commentary on or off.
+
+Graphics: the pitch is lit per pixel on the GPU. Procedural noise builds the grass normal and roughness maps, floodlights or the sun light it with GGX specular (the pitch turns wet and reflective in the rain), ambient occlusion darkens the grass under players, boards and goals, and every limb casts a soft shadow from each light (four at night, one by day). Players get subsurface-scattering style shading on skin. Without WebGL2 the game falls back to the flat 2D pitch, and the ground's resolution drops automatically if frames run slow. Add `?gx=0` to the URL to force the flat pitch.
 
 Play it at https://ashwin.top/football-game/
 
@@ -25,7 +27,8 @@ Gamepad: EA FC default layout. Phone: joystick on the left (push to the rim to s
 - `src/core.js`, `src/core2.js`, `src/core3.js`, `src/core4.js`: match simulation at a fixed 240 Hz (ball physics, movement, dribbling, passing, shooting, tackles, keepers, AI, rules). No DOM, so it also runs in Node.
 - `src/rig.js`: skeleton animation (gait cycle, keyed actions, two-bone IK).
 - `src/render.js`: camera, stadium, pitch, players, effects, replays.
-- `src/comms.js`: commentary lines and the spoken voice.
+- `src/gfx.js`: the WebGL2 ground pass (noise maps, lighting, ambient occlusion, soft shadows) and the skin and kit shading on players.
+- `src/comms.js`: commentary lines.
 - `src/ui.js`: input, HUD, menus, match flow and the main loop.
 - `src/core4.js` also holds penalty shoot-outs and the match conditions.
 - `src/head.html`: page markup and styles.
