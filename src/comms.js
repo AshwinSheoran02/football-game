@@ -1,4 +1,4 @@
-// ================= COMMENTARY: a line by the scoreboard, optionally spoken =================
+// ================= COMMENTARY: a line at the bottom of the screen =================
 const COMM={mode:'text',last:0,lastKey:'',lastShot:null,used:{}};
 const callName=tm=>tm.cfg.call||tm.cfg.name;
 const LINES={
@@ -14,14 +14,18 @@ const LINES={
   tackle:['Superb tackle by {p}.','{p} wins it back.','Lovely challenge from {p}.'],
   foul:['Foul by {p}.','{p} brings him down. Free kick.','The whistle goes, {p} catches him late.'],
   yellow:['Yellow card for {p}.','{p} goes into the book.'],
-  red:['Red card! {p} is off!','{p} sees red, {t} are down to ten.'],
+  blue:['Blue card! {p} sits out a minute.','{p} is sent to the sin bin, {t} are a man short.'],
+  launch:['The ball is in, and it\'s a race!','Launched! Who gets there first?'],
+  extratime:['Nothing between them, so we play extra time.'],
+  buzzer:['Time is up, but that shot still counts!'],
+  onetwo:['Lovely one-two.','{p} gives and goes.'],
   offside:['Flag\'s up, offside.','He\'s strayed offside.','Offside, the run was too early.'],
   corner:['Corner to {t}.','{t} win a corner.'],
   freekick:['Free kick to {t} in a dangerous area.','{t} have a free kick within range.'],
   penalty:['PENALTY! {t} have a spot kick!','The referee points to the spot!'],
   halftime:['Half-time: {score}.','That\'s the break, {score}.'],
   fulltime:['Full-time! {score}.','It\'s all over. {score}.'],
-  draw_pens:['Level at full-time, so it goes to penalties!','Nothing to separate them. Penalties!'],
+  draw_pens:['Still level, so it goes to penalties!','Nothing to separate them. Penalties!'],
   shootout:['Penalty shoot-out, {t} go first.'],
   so_up:['{p} steps up for {t}...','Here comes {p}...','{p} places the ball...'],
   so_goal:['{p} scores!','Sends the keeper the wrong way, {p} scores.','Cool as you like from {p}.'],
@@ -58,7 +62,7 @@ function commEvent(e){
       if(isShot(e.kind)&&e.kind!=='pen'){
         COMM.lastShot={p:e.p,t:M.T};
         const d=hyp(goalX(e.p.team)-e.p.x,e.p.z);
-        commSay(d>22?'longshot':'chance',{p:P(e.p)},d>22?1:0);
+        commSay(d>16?'longshot':'chance',{p:P(e.p)},d>16?1:0);
       }
       break;
     case 'goal':{
@@ -71,7 +75,11 @@ function commEvent(e){
     case 'tackle_win':commSay('tackle',{p:P(e.p)},0);break;
     case 'foul':commSay('foul',{p:P(e.p)},1);break;
     case 'yellow':commSay('yellow',{p:P(e.p)},2);break;
-    case 'red':commSay('red',{p:P(e.p),t:T(e.p.team)},3);break;
+    case 'blue':commSay('blue',{p:P(e.p),t:T(e.p.team)},3);break;
+    case 'launch':commSay('launch',{},2);break;
+    case 'extratime':commSay('extratime',{},3);break;
+    case 'buzzer':commSay('buzzer',{},3);break;
+    case 'onetwo':commSay('onetwo',{p:P(e.p)},0);break;
     case 'offside':commSay('offside',{},1);break;
     case 'setpiece':{
       const s=COMM.lastShot;

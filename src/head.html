@@ -37,13 +37,14 @@ button:focus-visible{outline:3px solid var(--lime);outline-offset:3px}
 @keyframes bump{0%{transform:scale(1.6)}100%{transform:scale(1)}}
 #call{position:absolute;left:0;right:0;top:30%;text-align:center;pointer-events:none;z-index:6}
 #callTxt{font-family:Anton,Impact,sans-serif;font-size:clamp(54px,13vw,120px);line-height:1;color:#fff;text-shadow:0 5px 0 rgba(6,10,36,.85),0 0 30px rgba(0,0,0,.45);opacity:0}
-#callTxt.lime{color:var(--lime)}#callTxt.red{color:#ff5a6e}#callTxt.yel{color:#ffd23f}
+#callTxt.long{font-size:clamp(38px,8vw,80px)}#callTxt.lime{color:var(--lime)}#callTxt.blu{color:#5aa2ff}#callTxt.red{color:#ff5a6e}#callTxt.yel{color:#ffd23f}
 #callSub{font-family:'Space Mono',monospace;font-weight:700;font-size:14px;letter-spacing:.12em;margin-top:8px;color:#fff;opacity:0;text-shadow:0 2px 0 rgba(0,0,0,.6)}
 #callTxt.go{animation:slam 1.6s cubic-bezier(.2,1.4,.4,1) forwards}
 #callSub.go{animation:fade 1.6s ease forwards}
 @keyframes slam{0%{transform:scale(2.4) rotate(-6deg);opacity:0}14%{transform:scale(.94) rotate(-3deg);opacity:1}24%{transform:scale(1) rotate(-3deg)}80%{opacity:1;transform:scale(1) rotate(-3deg)}100%{opacity:0;transform:scale(1.05) rotate(-3deg)}}
 @keyframes fade{0%,12%{opacity:0;transform:translateY(8px)}24%,80%{opacity:1;transform:none}100%{opacity:0}}
 #tag{position:absolute;left:50%;top:calc(env(safe-area-inset-top) + 58px);transform:translateX(-50%);font-family:Anton,Impact,sans-serif;font-size:15px;letter-spacing:.08em;padding:4px 12px;border-radius:999px;background:var(--red);color:#fff;z-index:5;pointer-events:none;white-space:nowrap;animation:tagIn .5s cubic-bezier(.2,1.5,.4,1)}
+#bin{position:absolute;left:14px;top:calc(env(safe-area-inset-top) + 58px);font-family:Anton,Impact,sans-serif;font-size:13px;letter-spacing:.05em;padding:4px 10px;border-radius:7px;background:#2f6bff;color:#fff;white-space:pre}
 #tag.good{background:var(--lime);color:var(--ink)}#tag.neu{background:#fff;color:var(--ink)}#tag.yel{background:#ffd23f;color:var(--ink)}
 @keyframes tagIn{0%{transform:translateX(-50%) scale(.4);opacity:0}100%{transform:translateX(-50%) scale(1);opacity:1}}
 #comm{position:absolute;left:50%;bottom:calc(env(safe-area-inset-bottom) + 12px);transform:translateX(-50%);max-width:min(560px,62vw);padding:7px 14px 7px 12px;border-radius:10px;background:rgba(8,13,46,.86);border-left:4px solid var(--lime);font:600 14px/1.3 Archivo,sans-serif;color:#fff;z-index:6;pointer-events:none;text-align:left}
@@ -105,7 +106,7 @@ button:focus-visible{outline:3px solid var(--lime);outline-offset:3px}
 .stats td:first-child{text-align:right;font-family:Anton,Impact,sans-serif;font-size:20px;width:30%}
 .stats td:last-child{text-align:left;font-family:Anton,Impact,sans-serif;font-size:20px;width:30%}
 .stats td:nth-child(2){color:#9fb0ff;font-family:'Space Mono',monospace;font-size:12px;letter-spacing:.08em;text-align:center}
-#pauseScr,#halfScr,#endScr,#how{background:rgba(7,11,38,.86)}
+#pauseScr,#endScr,#how{background:rgba(7,11,38,.86)}
 @media (max-height:470px){#board .tm{font-size:14px;padding:2px 8px;gap:5px}#board .chip{height:14px;width:8px}#board .sc{font-size:17px;min-width:50px;padding:1px 9px}#board .clk{font-size:12px;min-width:50px}.rbtn{width:36px;height:36px}#tag{top:calc(env(safe-area-inset-top) + 46px);font-size:13px}}
 @media (max-height:360px){#menu .logo{display:none}#board .tm{font-size:12px;padding:1px 6px}#board .sc{font-size:14px;min-width:42px}#board .clk{font-size:11px;min-width:44px}#board{border-width:1.5px;border-radius:10px}.rbtn{width:32px;height:32px}.tb{width:58px;height:58px;font-size:12px}#tbB{width:66px;height:66px;bottom:50px}#tbA{right:76px}#tbY{right:80px;bottom:84px}#tbtns{width:180px;height:150px}#stick{width:108px;height:108px;top:calc(100% - 82px);left:calc(env(safe-area-inset-left) + 86px)}#knob{width:46px;height:46px;margin:-23px 0 0 -23px}}
 #menu .logo{margin-top:auto}#menu .mbody{margin-bottom:auto}
@@ -123,6 +124,7 @@ button:focus-visible{outline:3px solid var(--lime);outline-offset:3px}
   <div id="board"><div class="tm"><i class="chip" id="c0"></i><span id="n0">BAR</span></div><div class="sc" id="sc">0 - 0</div><div class="tm"><span id="n1">RMA</span><i class="chip" id="c1"></i></div><div class="clk" id="clk">00:00</div></div>
   <button id="muteBtn" class="rbtn" aria-label="Sound on or off"><svg viewBox="0 0 20 20"><path d="M3 7h3l4-4v14l-4-4H3z"/><path id="sndW" d="M13 6.5c1.6 1.6 1.6 5.4 0 7" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round"/></svg></button>
 </div>
+<div id="bin" class="hidden"></div>
 <div id="tag" class="hidden"></div>
 <div id="call"><div id="callTxt"></div><div id="callSub"></div></div>
 <div id="hint" class="hidden"></div>
@@ -137,10 +139,10 @@ button:focus-visible{outline:3px solid var(--lime);outline-offset:3px}
   <div class="logo"><svg viewBox="0 0 48 48"><rect width="48" height="48" rx="11" fill="#0a0f2c"/><circle cx="24" cy="24" r="15" fill="#fff" stroke="#c8f031" stroke-width="3"/><path d="M24 15l7 5-3 8h-8l-3-8z" fill="#0a0f2c"/><path d="M24 15v-6M31 20l6-3M28 28l4 6M20 28l-4 6M17 20l-6-3" stroke="#0a0f2c" stroke-width="2"/></svg><div><span class="d">MATCH</span><span class="d lime">NIGHT</span></div></div>
   <div class="mbody">
     <h1>BARÇA V MADRID.<br><span class="lime">UNDER THE LIGHTS.</span></h1>
-    <p class="sub">Full 11 v 11 under the lights. Keyboard, gamepad or touch.</p>
+    <p class="sub">5 v 5 Rush. Keyboard, gamepad or touch.</p>
     <div class="opts">
       <div class="opt"><p class="lbl">YOUR CLUB</p><div class="seg" id="teamSeg"></div></div>
-      <div class="opt"><p class="lbl">HALF LENGTH</p><div class="seg" id="lenSeg"><button data-v="180" class="on">3 MIN</button><button data-v="300">5 MIN</button><button data-v="480">8 MIN</button></div></div>
+      <div class="opt"><p class="lbl">MATCH LENGTH</p><div class="seg" id="lenSeg"><button data-v="180">3 MIN</button><button data-v="300">5 MIN</button><button data-v="420" class="on">7 MIN</button></div></div>
       <div class="opt wide"><p class="lbl">DIFFICULTY</p><div class="seg" id="diffSeg"><button data-v="0">BEGINNER</button><button data-v="1" class="on">AMATEUR</button><button data-v="2">PRO</button><button data-v="3">WORLD CLASS</button></div></div>
       <div class="opt"><p class="lbl">CONDITIONS</p><div class="seg" id="condSeg"><button data-v="night" class="on">NIGHT</button><button data-v="day">DAY</button><button data-v="rain">RAIN</button></div></div>
       <div class="opt"><p class="lbl">COMMENTARY</p><div class="seg" id="commSeg"><button data-v="text" class="on">ON</button><button data-v="off">OFF</button></div></div>
@@ -162,7 +164,8 @@ button:focus-visible{outline:3px solid var(--lime);outline-offset:3px}
         <dt>LB+B</dt><dd>Chip (Space + →). LB+RB+B power shot</dd>
         <dt>LT</dt><dd>Shield / strafe dribble (Right Shift)</dd>
         <dt>RT</dt><dd>Sprint (Left Shift)</dd>
-        <dt>LB</dt><dd>Call a forward run (Space)</dd>
+        <dt>One-two</dt><dd>Press pass again while your pass is travelling: he plays it straight back into the run. LB+A sends the passer running</dd>
+        <dt>LB</dt><dd>Tap to call a forward run (Space)</dd>
         <dt>Headers</dt><dd>B heads at goal, A heads a pass</dd>
       </dl></section>
       <section><h3>DEFENDING</h3><dl>
@@ -194,14 +197,6 @@ button:focus-visible{outline:3px solid var(--lime);outline-offset:3px}
     <button id="resumeBtn" class="big">RESUME</button>
     <div class="row2"><button id="pHowBtn" class="ghost">CONTROLS</button><button id="restartBtn" class="ghost">RESTART</button></div>
     <button id="quitBtn" class="ghost">QUIT TO MENU</button>
-  </div>
-</div>
-<div id="halfScr" class="screen hidden">
-  <div class="endc">
-    <h2 id="halfTitle">HALF TIME</h2>
-    <p class="score" id="halfScore">0-0</p>
-    <table class="stats" id="halfStats"></table>
-    <button id="halfBtn" class="big">START SECOND HALF</button>
   </div>
 </div>
 <div id="endScr" class="screen hidden">

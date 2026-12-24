@@ -7,9 +7,9 @@ const OUTL='#0b1030';
 let W=0,H=0,DPR=1,RT=0;
 // Tele Broadcast: fixed rail high in the main stand, panning along the touchline
 // one camera: high broadcast. It pans along the touchline and tilts with the play so the HUD never covers it
-const CAMS=[{n:'HIGH',y:40,z:-70,span:54,fast:62}];
+const CAMS=[{n:'HIGH',y:29,z:-50,span:41,fast:45}];
 let camMode=0,hudTop=0;
-const cam={x:0,y:40,z:-70,lz:2,bz:0,pitch:.18,f:1000,cx:0,cy:0,sp:0,cp:0,ox:0,oy:0,shake:0,span:44,spanT:44,tx:0,replay:0};
+const cam={x:0,y:29,z:-50,lz:2,bz:0,pitch:.18,f:1000,cx:0,cy:0,sp:0,cp:0,ox:0,oy:0,shake:0,span:44,spanT:44,tx:0,replay:0};
 function proj(x,y,z){
   const dx=x-cam.x,dy=y-cam.y,dz=z-cam.z;
   const zc=Math.max(.5,-dy*cam.sp+dz*cam.cp),yc=dy*cam.cp+dz*cam.sp,s=cam.f/zc;
@@ -28,7 +28,7 @@ function fitCam(){
   // when it is taller than that, tilt toward the side of the pitch the ball is on
   const top=hudTop+Math.max(24,H*.07),bot=H*.96;
   // short, wide screens (phones in landscape) zoom out so at least ~65% of the pitch's depth is on screen
-  if(!cam.dbgZoom)cam.f=Math.min(cam.f,(bot-top)/(.65*(fr-nr)));
+  if(!cam.dbgZoom)cam.f=Math.min(cam.f,(bot-top)/(.78*(fr-nr)));
   const cyNear=bot+nr*cam.f,cyFar=top+fr*cam.f;
   if(cam.dbgZoom){const z0=M.ball.z;cam.cy=H*.6+yc(0,z0)/zc(0,z0)*cam.f;return}
   if(cyFar<=cyNear)cam.cy=cyNear;
@@ -237,7 +237,7 @@ function drawPitch(){
   if(!gpu){
     quad([[-HL-16,0,-HW-14],[HL+16,0,-HW-14],[HL+16,0,HW+8],[-HL-16,0,HW+8]],LK.apron);
     // stripes
-    const n=20,w=2*HL/n;
+    const n=14,w=2*HL/n;
     for(let i=0;i<n;i++){const x0=-HL+i*w;quad([[x0,0,-HW],[x0+w,0,-HW],[x0+w,0,HW],[x0,0,HW]],i%2?LK.grass[1]:LK.grass[0])}
     // light pool
     const c=proj(cam.x,0,0),gr=ctx.createRadialGradient(c.x,c.y,0,c.x,c.y,Math.max(W,H)*.6);
@@ -247,12 +247,12 @@ function drawPitch(){
   const BZ=HW+4.5;
   quad([[-HL-14,0,BZ],[HL+14,0,BZ],[HL+14,.95,BZ],[-HL-14,.95,BZ]],'#0c1445');
   quad([[-HL-14,.88,BZ-.02],[HL+14,.88,BZ-.02],[HL+14,.95,BZ-.02],[-HL-14,.95,BZ-.02]],'#c8f031');
-  for(let i=0;i<14;i++){const x=-HL-7+i*9.2,sp=SPONS[i%SPONS.length];wallText(x,.47,BZ-.03,sp[0],sp[1],.95)}
+  for(let i=0;i<8;i++){const x=-HL-.3+i*9.2,sp=SPONS[i%SPONS.length];wallText(x,.47,BZ-.03,sp[0],sp[1],.95)}
   for(const sd of [1,-1]){
     const x=sd*(HL+5.5);
     quad([[x,0,-HW-6],[x,0,HW+4.5],[x,.95,HW+4.5],[x,.95,-HW-6]],'#0b1342');
     quad([[x,.88,-HW-6],[x,.88,HW+4.5],[x,.95,HW+4.5],[x,.95,-HW-6]],'#c8f031');
-    for(let i=0;i<4;i++)wallText(x-sd*.03,.47,-HW+5+i*16,SPONS[(i+sd+6)%SPONS.length][0],SPONS[(i+2)%SPONS.length][1],.95,1);
+    for(let i=0;i<3;i++)wallText(x-sd*.03,.47,-HW+6+i*16,SPONS[(i+sd+6)%SPONS.length][0],SPONS[(i+2)%SPONS.length][1],.95,1);
   }
   if(gpu)return;
   // lines (quads on the ground so they foreshorten)
@@ -261,6 +261,7 @@ function drawPitch(){
   const arc=(cx,cz,r,a0,a1,k=40)=>{for(let i=0;i<k;i++){const t0=a0+(a1-a0)*i/k,t1=a0+(a1-a0)*(i+1)/k;seg(cx+Math.sin(t0)*r,cz+Math.cos(t0)*r,cx+Math.sin(t1)*r,cz+Math.cos(t1)*r)}};
   seg(-HL,-HW,HL,-HW);seg(-HL,HW,HL,HW);seg(-HL,-HW,-HL,HW);seg(HL,-HW,HL,HW);seg(0,-HW,0,HW);
   arc(0,0,CR,0,6.2832,48);
+  for(const s of [-1,1])for(let z=-HW+.9;z<HW;z+=1.8)seg(s*THIRD,z-.45,s*THIRD,z+.45);
   for(const s of [-1,1]){
     const gx=s*HL;
     seg(gx,-BOXW,gx-s*BOXD,-BOXW);seg(gx-s*BOXD,-BOXW,gx-s*BOXD,BOXW);seg(gx-s*BOXD,BOXW,gx,BOXW);
@@ -426,10 +427,17 @@ function drawPlayerShadow(p,J){
   const x=J?J.pel.x:p.x,z=J?J.pel.z:p.z;
   shadow(x+.35,z+.2,.45*S,.3*S,.22);
 }
+// the two ball launchers at the ends of the halfway line
+function drawLauncher(zs){
+  const a=proj(0,0,zs*(HW+1)),s=a.s,hot=zs===M.launchS&&M.state==='launch'&&M.launchT<1.1;
+  ctx.fillStyle=OUTL;roundRect(a.x-.75*s,a.y-1.15*s,1.5*s,1.2*s,.2*s);ctx.fill();
+  ctx.fillStyle=hot?'#c8f031':'#2b3aa0';roundRect(a.x-.65*s,a.y-1.05*s,1.3*s,1*s,.16*s);ctx.fill();
+  ctx.fillStyle=OUTL;ctx.beginPath();ctx.arc(a.x,a.y-.55*s,.34*s,0,7);ctx.fill();
+}
 // ---------- ball ----------
 let ballSpin=0;const ballTrail=[];
 function drawBall(bx,by,bz){
-  const c=proj(bx,by,bz),r=Math.max(2.6,BR*2.3*c.s);
+  const c=proj(bx,by,bz),r=Math.max(3,BR*1.75*c.s);
   if(ballTrail.length>2){
     const tr=ballTrail.map(q=>proj(q.x,q.y,q.z));
     for(let i=1;i<tr.length;i++){ctx.strokeStyle=`rgba(255,255,255,${(i/tr.length)*.35})`;ctx.lineWidth=r*1.6*(i/tr.length);ctx.beginPath();ctx.moveTo(tr[i-1].x,tr[i-1].y);ctx.lineTo(tr[i].x,tr[i].y);ctx.stroke()}
@@ -496,7 +504,7 @@ function drawParts(dt){
 }
 // ---------- overlays: controlled player marker, power bar, aim ----------
 function drawMarker(p,J){
-  const h=P(vadd(J.head,V(0,.55,0))),y=h.y-6;
+  const h=P(vadd(J.head,V(0,.4,0))),y=h.y-6;
   const sz=clamp(h.s*.35,7,13);
   ctx.fillStyle='#c8f031';ctx.strokeStyle=OUTL;ctx.lineWidth=2.5;
   ctx.beginPath();ctx.moveTo(h.x-sz,y-sz*.9);ctx.lineTo(h.x+sz,y-sz*.9);ctx.lineTo(h.x,y);ctx.closePath();ctx.stroke();ctx.fill();
@@ -528,7 +536,7 @@ function drawAim(){
     ctx.beginPath();ctx.moveTo(c.x-14,c.y);ctx.lineTo(c.x+14,c.y);ctx.moveTo(c.x,c.y-14);ctx.lineTo(c.x,c.y+14);ctx.stroke();
     return;
   }
-  const L=8+(sp.power||.4)*14,a=proj(b.x,.05,b.z),e=proj(b.x+ax*L,.05,b.z+az*L);
+  const L=6+(sp.power||.4)*9,a=proj(b.x,.05,b.z),e=proj(b.x+ax*L,.05,b.z+az*L);
   ctx.strokeStyle='rgba(200,240,49,.85)';ctx.lineWidth=4;ctx.setLineDash([10,8]);ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(e.x,e.y);ctx.stroke();ctx.setLineDash([]);
   const ang=Math.atan2(e.y-a.y,e.x-a.x);ctx.fillStyle='#c8f031';ctx.beginPath();ctx.moveTo(e.x+Math.cos(ang)*10,e.y+Math.sin(ang)*10);ctx.lineTo(e.x+Math.cos(ang+2.4)*10,e.y+Math.sin(ang+2.4)*10);ctx.lineTo(e.x+Math.cos(ang-2.4)*10,e.y+Math.sin(ang-2.4)*10);ctx.fill();
 }
@@ -570,6 +578,7 @@ function render(dt){
   ctx=bctx;drawStadium();ctx=fctx;drawPitch();
   const ents=[...goalParts(0),...goalParts(1),...flagParts()];
   for(const [p,J] of vis){drawPlayerShadow(p,J);ents.push({z:J.pel.z,d:()=>drawPlayer(p,J)})}
+  if(M.state==='launch'||M.T-(M.fireT??-9)<1.2)for(const zs of [-1,1])ents.push({z:zs*(HW+1),d:()=>drawLauncher(zs)});
   if(!GX.ok)shadow(bx,bz,.2*(1+by*.06),.15*(1+by*.06),clamp(.4-by*.04,.1,.4));
   if(!RP.on)drawBallMarkers(bx,by,bz);
   ents.push({z:bz-.05,d:()=>drawBall(bx,by,bz)});

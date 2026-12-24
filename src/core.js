@@ -6,16 +6,18 @@ const wrapA=a=>Math.atan2(Math.sin(a),Math.cos(a)),hyp=Math.hypot,sgn=v=>v<0?-1:
 const easeOut=t=>1-(1-t)**3,easeIO=t=>t<.5?4*t*t*t:1-((-2*t+2)**3)/2;
 
 // pitch, metres. x along the pitch (goals at x=+-HL), z across (z>0 = far touchline), y up
-const HL=52.5,HW=34,GW=3.66,GH=2.44,BOXD=16.5,BOXW=20.16,SIXD=5.5,SIXW=9.16,PENX=11,CR=9.15,BR=.11,GRAV=9.81;
+// Rush pitch: 63.7 x 46.6 m, boxes scaled down, full-size goals. THIRD = the dotted offside lines
+const HL=31.85,HW=23.3,GW=3.66,GH=2.44,BOXD=12,BOXW=13.5,SIXD=4,SIXW=6.8,PENX=9,CR=6,BR=.11,GRAV=9.81,THIRD=HL/3,WALLD=6;
 const DT=1/240;
 // ball rolling: dv/dt = -(RC0 + RC1 v)
 // rolling resistance and bounce change with the match conditions (setConditions)
 let RC0=1.0,RC1=.12,RCC=RC0/RC1,BOUNCE=.5,TOUCH_ADJ=0;
 
 // ================= CONFIG: drop real squads in here later =================
-// ratings 1..99. pos must follow the 4-3-3 slot order below.
+// ratings 1..99
 const CONFIG={
-  formation:'4-3-3',
+  // the five who start for each club, by name, in slot order (GK, defender, midfielder, left, right)
+  rush:{fcb:['Joan García','Koundé','Pedri','Raphinha','Lamine Yamal'],rma:['Courtois','Konaté','Bellingham','Vinícius','Mbappé']},
   teams:[
     {id:'fcb',name:'FC BARCELONA',short:'BAR',call:'Barça',
       kit:{shirt:'#174d9c',stripe:'#a3123a',trim:'#f2c12e',shorts:'#174d9c',socks:'#a3123a',num:'#f2c12e'},
@@ -51,20 +53,14 @@ const CONFIG={
       ]}
   ]
 };
-// 4-3-3 slots, in team-relative coordinates: rx -1 = own goal line, +1 = opponent's; rz -1..1 across.
-// d = defending shape, a = attacking shape, line: 0 GK, 1 defence, 2 midfield, 3 attack
+// Rush: a keeper and four outfielders. Coordinates are team-relative: rx -1 = own goal line, +1 = opponent's;
+// rz + = the team's left. d = defending shape, a = attacking shape, line: 0 GK, 1 defence, 2 midfield, 3 attack
 const SLOTS=[
-  {pos:'GK', d:[-.97,0],   a:[-.95,0],   line:0},
-  {pos:'LB', d:[-.66,.66], a:[-.12,.82], line:1},
-  {pos:'LCB',d:[-.7,.24],  a:[-.42,.28], line:1},
-  {pos:'RCB',d:[-.7,-.24], a:[-.42,-.28],line:1},
-  {pos:'RB', d:[-.66,-.66],a:[-.12,-.82],line:1},
-  {pos:'LCM',d:[-.36,.34], a:[.12,.4],   line:2},
-  {pos:'CDM',d:[-.48,0],   a:[-.08,0],   line:2},
-  {pos:'RCM',d:[-.36,-.34],a:[.12,-.4],  line:2},
-  {pos:'LW', d:[-.12,.66], a:[.55,.82],  line:3},
-  {pos:'ST', d:[-.05,0],   a:[.62,0],    line:3},
-  {pos:'RW', d:[-.12,-.66],a:[.55,-.82], line:3}
+  {pos:'GK', d:[-.97,0],   a:[-.93,0],  line:0},
+  {pos:'DEF',d:[-.68,-.06],a:[-.3,-.05],line:1},
+  {pos:'MID',d:[-.46,.12], a:[.05,.1],  line:2},
+  {pos:'LW', d:[-.28,.42], a:[.42,.56], line:3},
+  {pos:'RW', d:[-.28,-.42],a:[.42,-.56],line:3}
 ];
 // Difficulty only changes the CPU: reaction time, decision quality, passing accuracy, press intensity
 // pace and reach only apply to the CPU side in a match against you; your own controls never change
@@ -84,7 +80,7 @@ const M={T:0,state:'idle',teams:[],players:[],ball:null,half:1,clock:0,halfLen:3
 const ev=(type,o)=>{const e=Object.assign({type,t:M.T},o||{});M.events.push(e);return e};
 
 function newBall(){return {x:0,y:BR,z:0,vx:0,vy:0,vz:0,ax:0,az:0,curlT:0,owner:null,lastTouch:null,intended:null,
-  kick:null,ver:0,spin:0,inNet:false,dead:false,height:0}}
+  kick:null,ver:0,drag:0,spin:0,inNet:false,dead:false,height:0}}
 
 function mkPlayer(team,slot,c){
   const r=k=>clamp((c[k]??60)/100,.05,.99);
@@ -93,27 +89,22 @@ function mkPlayer(team,slot,c){
     x:0,z:0,vx:0,vz:0,spd:0,dir:0,face:0,stam:1,
     mx:0,mz:0,sprint:false,jockey:false,shield:false,
     state:'move',stT:0,stDur:0,kick:null,tk:null,dive:null,charge:null,queued:null,
-    touchT:0,touchCD:0,kickCD:0,stumbleCD:0,yellow:0,off:false,human:false,
+    touchT:0,touchCD:0,kickCD:0,stumbleCD:0,yellow:0,off:false,sinT:0,human:false,cutT:-9,
     ai:{tx:0,tz:0,run:null,role:'',next:0,hold:0,decT:0,reactT:0},anim:{}};
 }
 
 function setupMatch(t0,t1,opts){
   M.T=0;M.events.length=0;M.half=1;M.clock=0;M.halfLen=opts.halfLen||300;M.diff=opts.diff??1;
-  M.humanTeam=opts.human??-1;M.demo=!!opts.demo;M.ball=newBall();M.setp=null;M.so=null;M.pensOnDraw=!!opts.pens;
+  M.humanTeam=opts.human??-1;M.demo=!!opts.demo;M.ball=newBall();M.setp=null;M.so=null;M.pensOnDraw=!!opts.pens;M.extra=false;M.forfeit=null;M.buzzer=false;M.fullLen=M.halfLen;
   M.teams=[t0,t1].map((cfg,i)=>({idx:i,cfg,dir:i?-1:1,score:0,human:M.humanTeam===i,ctrl:null,players:[],presser:null,cover:null,aiT:0,poss:0,lineX:0}));
   M.players=[];
   for(const tm of M.teams){
     cfgPlayers(tm.cfg).forEach((c,s)=>{const p=mkPlayer(tm,s,c);tm.players.push(p);M.players.push(p)});
   }
   M.stats={poss:[0,0],shots:[0,0],onT:[0,0],passA:[0,0],passC:[0,0],tackles:[0,0],fouls:[0,0],yellows:[0,0],corners:[0,0]};
-  kickoffSetup(0);
+  launchSetup();
 }
-function cfgPlayers(cfg){
-  // order players by the formation slots (falls back to list order)
-  const out=[],used=new Set();
-  for(const s of SLOTS){const i=cfg.players.findIndex((p,j)=>!used.has(j)&&p.pos===s.pos);const j=i>=0?i:cfg.players.findIndex((p,k)=>!used.has(k));used.add(j);out.push(cfg.players[j])}
-  return out;
-}
+function cfgPlayers(cfg){return CONFIG.rush[cfg.id].map(n=>cfg.players.find(p=>p.n===n))}
 const other=tm=>M.teams[1-tm.idx];
 const goalX=tm=>tm.dir*HL;           // goal this team attacks
 const ownGoalX=tm=>-tm.dir*HL;
@@ -122,16 +113,18 @@ const active=tm=>tm.players.filter(p=>!p.off);
 
 // ================= speeds and movement =================
 function topSpeed(p){
-  const st=.84+.16*p.stam;
-  let v=p.sprint?8.1+2.6*p.r.pac:5.5+1.3*p.r.pac;
-  if(M.ball.owner===p||p._own)v*=p.sprint?.92:.96;
-  if(p.jockey)v=Math.min(v,p.sprint?5.2:3.8);
-  if(p.shield)v=Math.min(v,3.2);
-  if(p.isGK&&!p.human)v=Math.min(v,p.sprint?7.8:5.6);
+  const st=.84+.16*p.stam,own=M.ball.owner===p||p._own;
+  let v=p.sprint?7.7+2.5*p.r.pac:5+1.1*p.r.pac;
+  if(own)v*=p.sprint?.9+.04*p.r.dri:.94;
+  if(p.jockey)v=Math.min(v,p.sprint?5.4:4);
+  if(p.shield)v=Math.min(v,2.9);
+  if(p.state==='charge')v=Math.min(v,6.4);
+  if(p.isGK&&!p.human)v=Math.min(v,p.sprint?7.8:5.2);
   if(vsYou(p.team))v*=DIFFS[M.diff].pace;
   return v*st;
 }
-// heading turns at a rate limited by lateral grip: sprinting players need room, slow players pivot
+// momentum model: the velocity is pulled toward what the player wants, limited by how hard he can
+// push off (forward), brake and grip sideways. Curved runs, planted cuts and heavy sprints come from this.
 function movePlayer(p,dt){
   let mx=p.mx,mz=p.mz;
   if(M.ball.owner===p||p._own){
@@ -140,31 +133,23 @@ function movePlayer(p,dt){
     // keep the stick's strength so he runs along the line
     const m0=hyp(p.mx,p.mz),m1=hyp(mx,mz);if(m1>.05&&m1<m0){mx*=m0/m1;mz*=m0/m1}
   }
-  let mag=Math.min(1,hyp(mx,mz));
-  const top=topSpeed(p),want=mag*top;
-  const agil=.55+.45*(p.r.dri*.6+p.r.pac*.4);
-  if(mag>.08){
-    const da=Math.atan2(mx,mz);
-    if(p.spd<.7)p.dir=da;
-    else{
-      const diff=wrapA(da-p.dir);let wmax=Math.min(15,(11+6*agil)/Math.max(.6,p.spd))*dt;
-      if(Math.abs(diff)>2&&p.spd>2.6)wmax*=.2; // plant first, then turn
-      if(Math.abs(diff)<=wmax)p.dir=da;else p.dir+=sgn(diff)*wmax;
-      // plant: big change of direction at speed means braking first
-      if(Math.abs(diff)>.9){const dec=(10+4*agil)*dt;p.spd=Math.max(0,p.spd-dec*(Math.abs(diff)>2?1:.6))}
-    }
-  }
-  const acc=(6+4.2*p.r.pac)*(p.spd<3.5?1.35:1),dec=12+4*agil;
-  if(want>p.spd)p.spd=Math.min(want,p.spd+acc*dt);else p.spd=Math.max(want,p.spd-dec*dt);
-  p.vx=Math.sin(p.dir)*p.spd;p.vz=Math.cos(p.dir)*p.spd;
+  let mag=hyp(mx,mz);if(mag>1){mx/=mag;mz/=mag;mag=1}
+  const top=topSpeed(p),agil=p.r.dri*.6+p.r.pac*.4;
+  const wx=mag>.08?mx*top:0,wz=mag>.08?mz*top:0,sp=hyp(p.vx,p.vz);
+  let hx,hz;if(sp>.25){hx=p.vx/sp;hz=p.vz/sp}else{const l=mag||1;hx=mag>.08?mx/l:Math.sin(p.dir);hz=mag>.08?mz/l:Math.cos(p.dir)}
+  const dx=wx-p.vx,dz=wz-p.vz,al=dx*hx+dz*hz,la=dx*hz-dz*hx;
+  const af=(9+5.5*p.r.pac)*(1-.55*Math.min(1,sp/Math.max(top,1))),A=(al>0?Math.max(2.6,af):16+6*agil)*dt,L=(15+10*agil)*dt;
+  const k=Math.max(1,hyp(al/A,la/L));
+  p.vx+=dx/k;p.vz+=dz/k;p.spd=hyp(p.vx,p.vz);
+  if(p.spd>.3)p.dir=Math.atan2(p.vx,p.vz);else if(mag>.08)p.dir=Math.atan2(mx,mz);
   p.x=clamp(p.x+p.vx*dt,-HL-5,HL+5);p.z=clamp(p.z+p.vz*dt,-HW-4,HW+3);
   // stamina: drains while sprinting, slow recovery otherwise
   if(p.sprint&&p.spd>5)p.stam=Math.max(0,p.stam-dt*(.0085*(1.25-p.r.sta)));
   else p.stam=Math.min(1,p.stam+dt*(p.spd<2?.004:.0012));
 }
 function faceTo(p,ax,az,rate,dt){
-  const want=Math.atan2(ax,az),d=wrapA(want-p.face);
-  p.face+=clamp(d,-rate*dt,rate*dt);
+  const d=wrapA(Math.atan2(ax,az)-p.face);
+  p.face+=clamp(d*Math.min(1,15*dt),-rate*dt,rate*dt); // eases into the turn instead of stopping dead
 }
 // steer AI/assisted movement toward a point; sets mx/mz with arrival braking
 function steer(p,tx,tz,urgency=1,stopR=.6){
@@ -172,9 +157,9 @@ function steer(p,tx,tz,urgency=1,stopR=.6){
   if(d<stopR*.5){p.mx=p.mz=0;p.sprint=false;return d}
   const pace=p.ai.pace||1;
   // walk when close, jog when a few metres off, run only when far or urgent
-  const want=clamp(d/(urgency>.9?3:7),.16,1)*Math.min(1,urgency*pace);
+  const want=clamp(d/(urgency>.9?1.6:4.5),.16,1)*Math.min(1,urgency*pace);
   p.mx=dx/d*want;p.mz=dz/d*want;
-  p.sprint=urgency>.82&&d>6&&p.stam>.15;
+  p.sprint=urgency>.82&&d>4&&p.stam>.15;
   return d;
 }
 
@@ -189,7 +174,7 @@ function stepBall(b,dt,live){
     b.vx-=b.vx*k*dt;b.vy-=b.vy*k*dt;b.vz-=b.vz*k*dt;
   }else{
     const s=hyp(b.vx,b.vz);
-    if(s>0){const ns=Math.max(0,s-(RC0+RC1*s)*dt);b.vx*=ns/s;b.vz*=ns/s}
+    if(s>0){const ns=Math.max(0,s-(RC0+(b.owner?b.drag:0)+RC1*s)*dt);b.vx*=ns/s;b.vz*=ns/s}
     if(b.curlT>0){b.vx+=b.ax*dt*.4;b.vz+=b.az*dt*.4;b.curlT-=dt}
   }
   const px=b.x,pz=b.z;
@@ -249,7 +234,7 @@ function rollDist(v0,t){const e=Math.exp(-RC1*t);const tStop=rollTime(v0,0);if(t
 function kickBall(p,vx,vy,vz,type,extra){
   const b=M.ball;
   setBallVel(vx,vy,vz);
-  b.owner=null;b.lastTouch=p;b.intended=extra&&extra.to||null;M.lastTouchTeam=p.team.idx;
+  b.owner=null;b.drag=0;b.lastTouch=p;b.intended=extra&&extra.to||null;M.lastTouchTeam=p.team.idx;
   b.kick={p,team:p.team,type,t:M.T,to:extra&&extra.to,target:extra&&extra.target,offside:null};
   // offside snapshot: attackers past the second-last defender when the ball is played forward
   if(['pass','through','loft','lthrough','cross','header'].includes(type))b.kick.offside=offsideSet(p);
@@ -271,7 +256,8 @@ function offsideSet(p){
   const tm=p.team,op=other(tm),d=tm.dir;
   // second-last defender (the GK usually counts as one)
   const xs=active(op).map(o=>o.x*d).sort((a,b)=>b-a);
-  const line=Math.max(xs[1]??0,0);
+  // Rush: offside only exists past the dotted line, a third of the way in from the goal
+  const line=Math.max(xs[1]??0,THIRD);
   const bx=M.ball.x*d,set=new Set();
   for(const q of active(tm))if(q!==p&&q.x*d>line+.3&&q.x*d>bx+.3&&q.x*d>0)set.add(q);
   return set;
@@ -284,7 +270,7 @@ function receive(p,first){
   if(kicked&&kicked.offside&&kicked.offside.has(p)&&kicked.team===p.team&&M.state==='play'){callOffside(p);return true}
   if(p.queued&&(p.queued.until>M.T)){const q=p.queued;p.queued=null;doAction(p,q,true);return true}
   // heavy touch only on hard balls; a soft pass is always clean
-  const hard=Math.max(0,vr-(intended?23:17)-TOUCH_ADJ)/14;
+  const hard=Math.max(0,vr-(intended?31:21)+TOUCH_ADJ)/14;
   const fail=hard*(1.25-p.r.dri*.55-(intended?.25:0))*(p.isGK?.5:1);
   if(Math.random()<fail){
     const a=Math.atan2(b.vx,b.vz)+rnd(-1.2,1.2),s=vr*rnd(.25,.45);
@@ -292,7 +278,7 @@ function receive(p,first){
     ev('touch',{p,heavy:1});takePossCredit(p);return true;
   }
   takePossCredit(p);
-  b.owner=p;b.lastTouch=p;b.intended=null;b.kick=null;M.lastTouchTeam=p.team.idx;p.touchT=0;p.touchCD=0;
+  b.owner=p;b.lastTouch=p;b.intended=null;b.kick=null;M.lastTouchTeam=p.team.idx;p.touchT=0;p.touchCD=0;p.recvAt=M.T;
   // first touch sets the ball up in the direction the player wants to go
   firstTouch(p);
   ev('control',{p});
@@ -305,67 +291,76 @@ function takePossCredit(p){
   if(k&&k.team!==p.team&&M.state==='play'&&p.team.human)autoSwitch(p.team,p);
 }
 function firstTouch(p){
-  const b=M.ball;
-  let fx=p.mx,fz=p.mz;if(hyp(fx,fz)<.2){fx=Math.sin(p.face);fz=Math.cos(p.face)}
-  const l=hyp(fx,fz)||1;fx/=l;fz/=l;
-  const sp=Math.max(p.spd,1.2),tau=.32,lead=.55+sp*.06;
-  const tx=p.x+fx*(sp*tau+lead),tz=p.z+fz*(sp*tau+lead);
-  touchTo(p,tx,tz,tau);
+  // take it in the direction he wants to go, or kill it dead when he is not asking to move
+  const im=hyp(p.mx,p.mz),b=M.ball;b.drag=3;
+  if(im<.25){const f=.45;touchTo(p,p.x+p.vx*.2+Math.sin(p.face)*f,p.z+p.vz*.2+Math.cos(p.face)*f,.24);p.touchT=.3;return}
+  const fx=p.mx/im,fz=p.mz/im,tau=.34,g=simAhead(p,tau);
+  touchTo(p,g.x+fx*.7,g.z+fz*.7,tau);
 }
+// send the ball so it is at (tx,tz) after tau seconds, dribbling drag included
 function touchTo(p,tx,tz,tau){
   // the dribbler keeps the ball in: touches never aim over a line (except into the goal mouth)
-  tz=clamp(tz,-HW+.6,HW-.6);if(Math.abs(tz)>GW+.6)tx=clamp(tx,-HL+.6,HL-.6);
+  tz=clamp(tz,-HW+.5,HW-.5);if(Math.abs(tz)>GW+.6)tx=clamp(tx,-HL+.5,HL-.5);
   const b=M.ball,dx=tx-b.x,dz=tz-b.z,d=hyp(dx,dz);
+  p.touchT=tau;p.touchCD=.09;
   if(d<.02){setBallVel(p.vx*.98,0,p.vz*.98);return}
-  // speed so a rolling ball covers d in tau
-  const e=Math.exp(-RC1*tau),v0=clamp((d+RCC*tau)*RC1/(1-e)-RCC,0,20);
+  const Kc=(RC0+b.drag)/RC1,e=Math.exp(-RC1*tau),v0=clamp((d+Kc*tau)*RC1/(1-e)-Kc,0,17);
   setBallVel(dx/d*v0,0,dz/d*v0);b.y=BR;
-  p.touchT=tau;p.touchCD=.07;
 }
 const _sim={};
 function simAhead(p,t){
   const q=Object.assign(_sim,p);q._own=true;const h=1/60;
-  const bo=M.ball.owner;
-  for(let k=0;k<t;k+=h){q.vx=0;movePlayer(q,h)}
-  void bo;return q;
+  for(let k=0;k<t;k+=h)movePlayer(q,h);
+  return q;
 }
-// touch-based dribbling. The ball is pushed ahead each touch; it is NOT glued to the foot.
-// Rule: the dribbler can always re-touch a ball that is drifting off his line, so turning or
-// stopping never loses it. Only another player touching it ends the dribble.
+// ---- dribbling ----
+// The ball is only ever moved by a foot that can reach it. Each touch pushes it to where the next
+// foot will land; between touches it rolls free. Walking and jogging: a touch every step, close to
+// the feet. Sprinting: a longer push every few steps, so defenders get a chance.
+const FOOT=1.02;
 function dribble(p,dt){
-  const b=M.ball;
-  p.touchT-=dt;
+  const b=M.ball;p.touchT-=dt;
   if(p.state!=='move'&&p.state!=='charge')return;
   if(b.y>.6)return;
-  const sp=p.spd,moving=sp>.5||hyp(p.mx,p.mz)>.15;
-  let fx=Math.sin(p.dir),fz=Math.cos(p.dir);
-  if(!moving){fx=Math.sin(p.face);fz=Math.cos(p.face)}
-  // where the player is heading (stick direction for the human, steering for the AI)
-  const im=hyp(p.mx,p.mz);
-  const hx=im>.15?p.mx/im:fx,hz=im>.15?p.mz/im:fz;
-  let nd=99;for(const o of M.players)if(o.team!==p.team&&!o.off)nd=Math.min(nd,hyp(o.x-p.x,o.z-p.z));
-  const tight=clamp((nd-1.2)/3,0,1); // 0 = opponent on top of him, 1 = free
-  const close=(1.12-.28*p.r.dri)*lerp(.55,1,tight);
-  const lead=moving?(.38+sp*(p.sprint?.11:.045))*close+.06:.34;
-  const tau=moving?clamp((p.sprint?.38:.28)-.004*sp,.18,.4)*(1.1-.2*p.r.dri)*lerp(.7,1,tight):.35;
-  // ideal ball spot right now, and after tau
-  const ix=p.x+fx*lead,iz=p.z+fz*lead;
-  const dx=b.x-p.x,dz=b.z-p.z,d=hyp(dx,dz),err=hyp(b.x-ix,b.z-iz);
-  const ahead=(dx*fx+dz*fz)/(d||1);
-  const reach=Math.max(ahead>.3?2.3:1.9,lead+.9);
-  const turning=(hx*fx+hz*fz)<.75||(b.vx*hx+b.vz*hz)<hyp(b.vx,b.vz)*.6;
-  const need=p.touchT<=0||err>.45||(turning&&err>.25);
-  if(need&&p.touchCD<=0&&d<reach){
-    // simulate where the player will actually be after tau (turning limits and braking included)
-    const g=simAhead(p,tau);
-    const gx=Math.sin(g.dir),gz=Math.cos(g.dir),gm=g.spd>.6;
-    const l2=gm?(.38+g.spd*(p.sprint?.11:.045))*close+.06:.32;
-    const ux=gm?gx:(im>.15?hx:fx),uz=gm?gz:(im>.15?hz:fz);
-    touchTo(p,g.x+ux*l2,g.z+uz*l2,tau);
-    ev('touch',{p,soft:sp<3});
-    p.anim.touchT=M.T;
+  const sp=p.spd,im=hyp(p.mx,p.mz),want=im>.15;
+  const hx=want?p.mx/im:Math.sin(p.face),hz=want?p.mz/im:Math.cos(p.face);
+  const dx=b.x-p.x,dz=b.z-p.z,d=hyp(dx,dz);
+  if(d>6){b.owner=null;return}
+  let nd=99,no=null;for(const o of M.players)if(o.team!==p.team&&!o.off){const q=hyp(o.x-p.x,o.z-p.z);if(q<nd){nd=q;no=o}}
+  // shielding: the ball sits on the far side of the body from the nearest opponent
+  if(p.shield&&no&&nd<5){
+    const ux=(p.x-no.x)/nd,uz=(p.z-no.z)/nd,tx=p.x+p.vx*.2+ux*.62,tz=p.z+p.vz*.2+uz*.62;
+    if(p.touchCD<=0&&d<FOOT+.2&&(p.touchT<=0||hyp(b.x-tx,b.z-tz)>.35)){b.drag=5;touchTo(p,tx,tz,.22);ev('touch',{p,soft:1})}
+    return;
   }
-  // a dribbler standing still keeps the ball under his foot
-  if(!moving&&d<.7&&hyp(b.vx,b.vz)<1.2){b.vx*=Math.pow(.02,dt);b.vz*=Math.pow(.02,dt)}
-  if(d>7)b.owner=null;
+  // standing: the sole on top of the ball
+  if(!want&&sp<1){
+    if(d>.62&&d<FOOT&&p.touchCD<=0){b.drag=5;touchTo(p,p.x+hx*.45,p.z+hz*.45,.22);ev('touch',{p,soft:1})}
+    else if(d<=.62){const k=Math.pow(.004,dt);b.vx=lerp(p.vx,b.vx,k);b.vz=lerp(p.vz,b.vz,k)}
+    return;
+  }
+  const bs=hyp(b.vx,b.vz),cos=bs>.4?(b.vx*hx+b.vz*hz)/bs:1;
+  const cut=want?cos<.8:bs>2.2;             // the stick asks for a new direction, or to stop
+  if((p.touchT>0&&!cut)||p.touchCD>0||d>(cut?1.22:FOOT))return;
+  const tight=clamp((nd-1.3)/3,0,1),fast=p.sprint&&sp>5.5&&cos>.6;
+  const steps=1.75+.31*Math.max(sp,2);
+  const tau=want?(fast?lerp(2,3,tight)/steps:clamp(1/steps,.24,.36)):.22;
+  b.drag=want?(fast?7:4):6;
+  const g=simAhead(p,tau),gm=g.spd>.8;
+  // slightly to one side, on the foot that will meet it
+  p.foot=p.foot===1?-1:1;const off=want&&!cut?.1*p.foot:0;
+  const ux=gm?Math.sin(g.dir):hx,uz=gm?Math.cos(g.dir):hz,lead=want?(fast?.74:.6)+.08*(1-p.r.dri):.45;
+  touchTo(p,g.x+ux*lead+uz*off,g.z+uz*lead-ux*off,tau);
+  if(cut&&sp>2.5)p.cutT=M.T;
+  ev('touch',{p,soft:sp<3,cut:cut&&sp>2.5});
+}
+// the man on the ball gets to the ball first: if he wants to turn while it is still rolling ahead of
+// him he drives onto it, reaches out a leg and drags it back with him
+function chaseOwnBall(p){
+  const b=M.ball;if(b.owner!==p||p.shield||b.y>.6)return;
+  const im=hyp(p.mx,p.mz),dx=b.x-p.x,dz=b.z-p.z,d=hyp(dx,dz);if(d<FOOT)return;
+  const bs=hyp(b.vx,b.vz)||1,turn=im<.15||(b.vx*p.mx+b.vz*p.mz)/(bs*im)<.8;
+  if(!turn&&d<1.75)return;
+  if(turn&&d<1.6)b.drag=16;
+  const cx=dx+b.vx*.1,cz=dz+b.vz*.1,l=hyp(cx,cz)||1;p.mx=cx/l;p.mz=cz/l;
 }

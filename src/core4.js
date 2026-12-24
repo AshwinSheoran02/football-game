@@ -27,7 +27,7 @@ function soLineUp(){
     for(const p of active(tm)){
       p.state='move';p.spd=0;p.vx=p.vz=0;p.mx=p.mz=0;
       if(p.isGK)continue;
-      p.x=tm.idx?1.2:-1.2;p.z=-9+i*1.9+(tm.idx?.9:0);p.face=Math.PI/2;p.dir=p.face;i++;
+      p.x=tm.idx?1.2:-1.2;p.z=-4+i*2+(tm.idx?1:0);p.face=Math.PI/2;p.dir=p.face;i++;
     }
   }
 }
@@ -47,7 +47,7 @@ function soNext(){
   soLineUp();
   const order=so.order[tm.idx],taker=order[so.idx[tm.idx]%order.length];so.idx[tm.idx]++;
   const g=op.players[0];g.x=HL-.3;g.z=0;g.face=-Math.PI/2;g.dir=g.face;g.state='move';
-  const g2=tm.players[0];g2.x=HL-19;g2.z=-12;g2.face=Math.PI/2;g2.state='move';
+  const g2=tm.players[0];g2.x=HL-14;g2.z=-11;g2.face=Math.PI/2;g2.state='move';
   const b=M.ball;b.owner=null;b.held=null;b.kick=null;b.intended=null;setBallVel(0,0,0);b.x=HL-PENX;b.y=BR;b.z=0;b.inNet=false;b.dead=false;
   taker.x=b.x-.8;taker.z=0;taker.face=Math.PI/2;taker.dir=taker.face;taker.state='move';
   M.state='setp';M.setp={type:'penalty',team:tm,x:b.x,z:0,t:0,taker,aim:{x:1,z:0},opt:{so:true}};

@@ -1,7 +1,7 @@
 // ================= UI: input, HUD, menus, match flow, main loop =================
 const TOUCH=matchMedia('(pointer:coarse)').matches||'ontouchstart' in window;
 let userCond='night',matchKind='match';
-let paused=false,acc=0,timeScale=1,slowT=0,mode='demo',userTeam=0,userDiff=1,userLen=180,lastRec=0;
+let paused=false,acc=0,timeScale=1,slowT=0,mode='demo',userTeam=0,userDiff=1,userLen=420,lastRec=0;
 let phase='live';const QS=new URLSearchParams(location.search),SPEED=+(QS.get('speed')||1),AUTO=QS.has('auto'),ZOOM=+(QS.get('zoom')||1); // live | replay | half | full
 // ---------- input ----------
 const KB={};const kstick={x:0,z:0};
@@ -126,13 +126,18 @@ function gatherInput(dt){
   }
 }
 // ---------- HUD ----------
+// Rush counts down. Shown as a seven-minute match whatever length you picked
 function fmtClock(){
-  const min=(M.half-1)*45+M.clock/M.halfLen*45,mm=Math.floor(min),ss=Math.floor((min-mm)*60);
-  return String(mm).padStart(2,'0')+':'+String(ss).padStart(2,'0');
+  const f=420/(M.fullLen||420),t=Math.max(0,Math.ceil((M.halfLen-M.clock)*f));
+  return Math.floor(t/60)+':'+String(t%60).padStart(2,'0');
 }
+const goalMin=()=>Math.min(9,Math.floor((M.clock+(M.extra?M.fullLen:0))*420/(M.fullLen||420)/60)+1);
 function updHUD(){
   $('#sc').textContent=M.teams[0].score+' - '+M.teams[1].score;
-  $('#clk').textContent=M.so?'PENS':fmtClock();
+  $('#clk').textContent=M.so?'PENS':M.buzzer?'BUZZER':(M.extra?'ET ':'')+fmtClock();
+  const bin=M.players.filter(p=>p.off&&p.sinT>0&&p.sinT<1e6);
+  $('#bin').classList.toggle('hidden',!bin.length);
+  $('#bin').textContent=bin.map(p=>p.name.toUpperCase()+'  0:'+String(Math.min(59,Math.ceil(p.sinT*420/(M.fullLen||420)))).padStart(2,'0')).join('   ');
 }
 // shoot-out tracker under the scoreboard: green scored, red missed, last five kicks each
 function updPens(){
@@ -150,7 +155,7 @@ function setupHUD(){
 let callT=0;
 function callout(txt,cls,sub){
   const a=$('#callTxt'),b=$('#callSub');a.className='';b.className='';void a.offsetWidth;
-  a.textContent=txt;a.className=(cls||'')+' go';b.textContent=sub||'';b.className='go';
+  a.textContent=txt;a.className=(cls||'')+(txt.length>8?' long':'')+' go';b.textContent=sub||'';b.className='go';
 }
 let tagTimer=0;
 function tag(txt,cls){const t=$('#tag');t.textContent=txt;t.className=cls||'';clearTimeout(tagTimer);tagTimer=setTimeout(()=>t.classList.add('hidden'),1600)}
@@ -173,7 +178,7 @@ function handleEvents(){
       case 'kick':{const pw=clamp(e.power/30,0,1);sfx.kick(pw);if(e.p.anim)ring(M.ball.x,M.ball.y,M.ball.z,'rgba(255,255,255,.8)',pw>.7);if(pw>.75){cam.shake=Math.max(cam.shake,3)}break}
       case 'touch':sfx.touch();if(e.p.anim)animTouch(e.p,false);break;
       case 'control':if(e.p.anim)animTouch(e.p,true);break;
-      case 'tackle_win':sfx.tackle();floatTxt(e.p.x,2.6,e.p.z,'TACKLE!','#c8f031',1);break;
+      case 'tackle_win':sfx.tackle();floatTxt(e.p.x,2.2,e.p.z,'TACKLE!','#c8f031',1);break;
       case 'shoulder':if(e.c.anim)animShoulder(e.c);break;
       case 'poke':sfx.tackle();break;
       case 'post':sfx.post();sfx.ooh();crowdCheer=Math.max(crowdCheer,.4);floatTxt(M.ball.x,3,M.ball.z,'WOODWORK!','#ffd23f');break;
@@ -184,13 +189,19 @@ function handleEvents(){
         flash=.55;flashCol='255,255,255';cam.shake=8;crowdCheer=1.3;cheerSide=tm.idx===0?0:1;
         // home fans sit on the left (x<0)
         cheerSide=-1;sfx.cheer(1);sfx.whistle(1);confetti(goalX(tm),0);
-        callout('GOAL!','lime',(sc?sc.name.toUpperCase()+'  ·  ':'')+fmtClock().slice(0,2)+"'");
+        callout('GOAL!','lime',(sc?sc.name.toUpperCase()+'  ·  ':'')+goalMin()+"'");
         slowT=.9;updHUD();$('#sc').classList.remove('bump');void $('#sc').offsetWidth;$('#sc').classList.add('bump');
         goalReplay={t:M.T};break}
       case 'offside':sfx.whistle(1);callout('OFFSIDE','yel');break;
       case 'foul':sfx.whistle(1);floatTxt(e.victim.x,2.6,e.victim.z,'FOUL','#ff5a6e',1);break;
       case 'yellow':tag('YELLOW CARD  ·  '+e.p.name.toUpperCase(),'yel');break;
-      case 'red':tag('RED CARD  ·  '+e.p.name.toUpperCase());break;
+      case 'blue':sfx.whistle(1);callout('BLUE CARD','blu',e.p.name.toUpperCase()+' IS OUT FOR A MINUTE');break;
+      case 'binback':tag(e.p.name.toUpperCase()+' IS BACK ON','neu');break;
+      case 'launch_ready':if(live)callout('RACE!','lime','FIRST TO THE BALL');break;
+      case 'launch':if(live){sfx.kick(1);sfx.whistle(1)}cam.shake=Math.max(cam.shake,3);dust(0,M.ball.z,8,1);break;
+      case 'onetwo':floatTxt(e.p.x,2.4,e.p.z,'ONE-TWO','#c8f031',1);break;
+      case 'buzzer':callout('BUZZER BEATER?','yel');break;
+      case 'extratime':sfx.whistle(2);callout('EXTRA TIME','lime');break;
       case 'setpiece':{
         const k=e.kind;
         if(k==='penalty'){callout('PENALTY!','red');sfx.whistle(1)}
@@ -209,7 +220,7 @@ function handleEvents(){
         else{sfx.ooh();crowdCheer=Math.max(crowdCheer,.4);callout(e.how==='saved'?'SAVED!':'MISSED!',e.how==='saved'?'':'red',(e.how==='saved'?e.keeper:e.p).name.toUpperCase())}
         break}
       case 'fulltime':sfx.whistle(3);break;
-      case 'callrun':floatTxt(e.p.x,2.6,e.p.z,'RUN!','#c8f031',1);break;
+      case 'callrun':floatTxt(e.p.x,2.2,e.p.z,'RUN!','#c8f031',1);break;
     }
   }
   M.events.length=0;
@@ -221,7 +232,7 @@ function startReplay(){
   RP.list=RP.buf.filter(s=>s.t>=t0&&s.t<=t1);
   if(RP.list.length<10){afterGoalFlow();return}
   RP.on=true;RP.u=0;RP.dur=(RP.list[RP.list.length-1].t-RP.list[0].t)/.5;phase='replay';
-  cam.replay=1;cam.y=4.5;cam.span=24;{const s0=RP.list[0];cam.x=s0.bx;cam.lz=s0.bz}
+  cam.replay=1;cam.y=3.6;cam.span=17;{const s0=RP.list[0];cam.x=s0.bx;cam.lz=s0.bz}
   hint('');
 }
 function endReplay(){if(!RP.on)return;RP.on=false;cam.replay=0;applyCam();phase='live';afterGoalFlow()}
@@ -233,24 +244,24 @@ function updCamera(dt){
   if(RP.on){
     const s=RP.list,tt=RP.u*(s.length-1),i=Math.min(s.length-2,Math.floor(tt)),u=tt-i;
     const bx=lerp(s[i].bx,s[i+1].bx,u),bz=lerp(s[i].bz,s[i+1].bz,u);
-    cam.x=lerp(cam.x,bx,Math.min(1,dt*3));cam.lz=lerp(cam.lz,bz,Math.min(1,dt*3));cam.z=Math.min(cam.lz-24,-HW-5);
+    cam.x=lerp(cam.x,bx,Math.min(1,dt*3));cam.lz=lerp(cam.lz,bz,Math.min(1,dt*3));cam.z=Math.min(cam.lz-18,-HW-4);
     return;
   }
   const C=CAMS[camMode];let tx=b.x,span=C.span/ZOOM;
   // tilt toward the ball's side of the pitch (and a little ahead of a carrier)
   {const c2=b.owner||b.held;const bzT=b.z+(c2?c2.vz*.4:0);cam.bz=lerp(cam.bz,bzT,Math.min(1,dt*2.2))}
   const car=b.owner||b.held;
-  if(car){const sp=Math.hypot(car.vx,car.vz);tx+=car.team.dir*clamp(sp/7,.2,1)*6;if(car.sprint&&sp>7&&relX(car.team,car.x)>-.2)span=C.fast}
+  if(car){const sp=Math.hypot(car.vx,car.vz);tx+=car.team.dir*clamp(sp/7,.2,1)*4;if(car.sprint&&sp>7&&relX(car.team,car.x)>-.2)span=C.fast}
   else if(Math.hypot(b.vx,b.vz)>8)tx+=b.vx*.35;
   if(M.state==='setp'&&M.setp){
     const sp=M.setp;
-    if(sp.type==='corner'){tx=sgn(sp.x)*(HL-15);span=C.span*.95}
+    if(sp.type==='corner'){tx=sgn(sp.x)*(HL-12);span=C.span*.95}
     else if(sp.type==='penalty'){tx=goalX(sp.team)-sp.team.dir*8;span=C.span*.7}
     else if(sp.type==='freekick'&&sp.wall){tx=(sp.x+goalX(sp.team))/2;span=C.span*.85}
   }
   if(W<H*1.2)span*=.88;
   cam.spanT=span;cam.span=lerp(cam.span,cam.spanT,Math.min(1,dt*1.2));
-  const lim=HL+7-cam.span/2;tx=clamp(tx,-lim,lim);
+  const lim=Math.max(0,HL+6-cam.span/2);tx=clamp(tx,-lim,lim);
   const k=Math.min(1,dt*(Math.hypot(b.vx,b.vz)>12?3.5:2.4));
   cam.x=lerp(cam.x,tx,k);
 }
@@ -270,7 +281,7 @@ function startMatch(m){
   const t0=CONFIG.teams[0],t1=CONFIG.teams[1];
   setupMatch(t0,t1,m==='demo'?{human:-1,demo:true,halfLen:240,diff:2}:{human:userTeam,halfLen:userLen,diff:userDiff,demo:AUTO,pens:true});
   setConditions(userCond);buildGrads();setRain();
-  if(m==='match'&&matchKind==='pens')startShootout();
+  if(m==='match'&&matchKind==='pens'){M.events.length=0;startShootout()}
   updPens();$('#comm').classList.add('hidden');
   M.autoFlow=false;
   for(const p of M.players)initAnim(p);
@@ -285,14 +296,12 @@ function startMatch(m){
 }
 function play(){sfx.click();$('#menu').classList.add('hidden');$('#endScr').classList.add('hidden');startMatch('match');sfx.whistle(1)}
 function setPause(v){paused=v;$('#pauseScr').classList.toggle('hidden',!v)}
-function toMenu(){setPause(false);['#endScr','#halfScr','#how'].forEach(s=>$(s).classList.add('hidden'));$('#menu').classList.remove('hidden');startMatch('demo')}
-function showHalf(){
-  phase='half';$('#halfScore').textContent=M.teams[0].score+'-'+M.teams[1].score;$('#halfStats').innerHTML=statsTable();$('#halfScr').classList.remove('hidden');
-}
+function toMenu(){setPause(false);['#endScr','#how'].forEach(s=>$(s).classList.add('hidden'));$('#menu').classList.remove('hidden');startMatch('demo')}
 function showFull(){
   phase='full';const a=M.teams[0].score,b=M.teams[1].score,me=M.humanTeam;
   const my=M.teams[me].score,th=M.teams[1-me].score;
   let title=my>th?'YOU WIN':my<th?'YOU LOSE':'DRAW',score=a+'-'+b;
+  if(M.forfeit)title=M.forfeit.idx===me?'YOU FORFEIT':'YOU WIN BY FORFEIT';
   if(M.so&&M.so.done){const k=M.so.kicks.map(x=>x.filter(Boolean).length);title=M.so.winner===me?'YOU WIN ON PENALTIES':'YOU LOSE ON PENALTIES';score=matchKind==='pens'?k[0]+'-'+k[1]:`${a}-${b} (${k[0]}-${k[1]} PENS)`}
   $('#endTitle').textContent=title;
   $('#endScore').textContent=score;$('#endWho').textContent=M.teams[0].cfg.name+'  v  '+M.teams[1].cfg.name+'  ·  '+DIFFS[M.diff].name;
@@ -314,7 +323,6 @@ function wireUI(){
   $('#resumeBtn').onclick=()=>{sfx.click();setPause(false)};
   $('#restartBtn').onclick=()=>{setPause(false);play()};
   $('#quitBtn').onclick=toMenu;
-  $('#halfBtn').onclick=()=>{sfx.click();$('#halfScr').classList.add('hidden');secondHalf();phase='live';sfx.whistle(1)};
   $('#againBtn').onclick=()=>{$('#endScr').classList.add('hidden');play()};
   $('#menuBtn').onclick=toMenu;
   $('#muteBtn').onclick=()=>{auInit();AU.on=!AU.on;if(AU.m)AU.m.gain.value=AU.on?.7:0;$('#sndW').style.display=AU.on?'':'none'};
@@ -336,7 +344,7 @@ let lastF=performance.now(),fpsA=60;
 function frame(now){
   requestAnimationFrame(frame);
   const rdt=clamp((now-lastF)/1000,0,.05);lastF=now;fpsA=lerp(fpsA,1/Math.max(rdt,.001),.05);
-  if(paused||phase==='half'||phase==='full'){render(0);return}
+  if(paused||phase==='full'){render(0);return}
   gatherInput(rdt);
   if(slowT>0){slowT-=rdt;timeScale=lerp(timeScale,.35,Math.min(1,rdt*10))}else timeScale=lerp(timeScale,1,Math.min(1,rdt*3));
   if(RP.on){
@@ -361,7 +369,6 @@ function frame(now){
     // flow
     if(M.state==='goal'&&goalReplay&&M.goalT>3){if(mode==='match')startReplay();else{goalReplay=null;afterGoal()}}
     else if(M.state==='goal'&&!goalReplay&&M.goalT>3)afterGoal();
-    if(M.state==='halftime'&&phase==='live'){if(mode==='match')showHalf();else{secondHalf()}}
     if(M.state==='fulltime'&&phase==='live'){if(mode==='match')showFull();else startMatch('demo')}
     if(mode==='match'){updHUD();if(TOUCH)updTouchLabels();setHints()}
   }

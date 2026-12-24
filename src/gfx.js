@@ -17,7 +17,7 @@ const lightCfg=()=>LIGHTS[M.cond]||LIGHTS.night;
 function lightList(){
   const C=lightCfg();
   if(C.lights==='sun')return [{p:SUN,w:0,c:C.col.map(v=>v*C.I),s:0}];
-  const out=[];for(const sx of [-1,1])for(const sz of [1,-1])out.push({p:[sx*(HL+10),62,sz*(HW+18)],w:1,c:C.col.map(v=>v*C.I),s:C.size});
+  const out=[];for(const sx of [-1,1])for(const sz of [1,-1])out.push({p:[sx*(HL+22),62,sz*(HW+26)],w:1,c:C.col.map(v=>v*C.I),s:C.size});
   return out;
 }
 // tiling grass maps from procedural value noise: RGB = normal (x, z, height), A = roughness
@@ -61,7 +61,7 @@ uniform sampler2D uOcc,uNM;uniform int uRows,uNL;
 uniform vec3 uEye,uGA,uGB,uApron,uAmb,uSky;
 uniform vec4 uL[4];uniform vec3 uLC[4];uniform float uLS[4];
 uniform float uWet,uT,uPool,uCamX,uNS;
-const float HL=${HL.toFixed(3)},HW=${HW.toFixed(3)},CR=${CR.toFixed(3)},BOXD=${BOXD.toFixed(3)},BOXW=${BOXW.toFixed(3)},SIXD=${SIXD.toFixed(3)},SIXW=${SIXW.toFixed(3)},PENX=${PENX.toFixed(3)},GW=${GW.toFixed(3)},ND=1.9,NSTR=20.;
+const float HL=${HL.toFixed(3)},HW=${HW.toFixed(3)},CR=${CR.toFixed(3)},BOXD=${BOXD.toFixed(3)},BOXW=${BOXW.toFixed(3)},SIXD=${SIXD.toFixed(3)},SIXW=${SIXW.toFixed(3)},PENX=${PENX.toFixed(3)},GW=${GW.toFixed(3)},ND=1.9,NSTR=14.,THIRD=${THIRD.toFixed(3)};
 float hsh(vec2 p){uvec2 q=uvec2(ivec2(floor(p)))*uvec2(1597334673U,3812015801U);uint n=(q.x^q.y)*1597334673U;return float(n)*(1./4294967295.);}
 float vn(vec2 x){vec2 i=floor(x),f=fract(x),u=f*f*(3.-2.*f);float a=hsh(i),b=hsh(i+vec2(1,0)),c=hsh(i+vec2(0,1)),d=hsh(i+vec2(1,1));return a+(b-a)*u.x+(c-a)*u.y+(a-b-c+d)*u.x*u.y;}
 float fbm(vec2 p){float s=0.,a=.5;for(int i=0;i<4;i++){s+=a*(vn(p)-.5);p=p*2.03+vec2(17.1,9.3);a*=.5;}return s;}
@@ -73,6 +73,7 @@ float lineD(vec2 p){
   d=min(d,sdSeg(q,vec2(HL-BOXD,0),vec2(HL-BOXD,BOXW)));d=min(d,sdSeg(q,vec2(HL-BOXD,BOXW),vec2(HL,BOXW)));
   d=min(d,sdSeg(q,vec2(HL-SIXD,0),vec2(HL-SIXD,SIXW)));d=min(d,sdSeg(q,vec2(HL-SIXD,SIXW),vec2(HL,SIXW)));
   if(q.x<HL-BOXD)d=min(d,abs(length(q-vec2(HL-PENX,0))-CR));
+  if(q.y<HW)d=min(d,max(abs(q.x-THIRD),abs(fract(p.y/1.8)-.5)*1.8-.45)); // dotted offside lines
   vec2 c=q-vec2(HL,HW);if(c.x<0.&&c.y<0.)d=min(d,abs(length(c)-1.));
   d=min(d,min(length(p),length(q-vec2(HL-PENX,0)))-.12);
   return d;
