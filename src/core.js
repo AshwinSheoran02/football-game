@@ -17,10 +17,10 @@ let RC0=1.0,RC1=.12,RCC=RC0/RC1,BOUNCE=.5,TOUCH_ADJ=0;
 // ratings 1..99
 const CONFIG={
   // the five who start for each club, by name, in slot order (GK, defender, midfielder, left, right)
-  rush:{bsl:['No. 1','No. 23','No. 8','No. 11','No. 10'],mdg:['No. 1','No. 16','No. 5','No. 7','No. 10']},
+  rush:{bcc:['No. 1','No. 23','No. 8','No. 11','No. 10'],mdc:['No. 1','No. 16','No. 5','No. 7','No. 10']},
   teams:[
-    {id:'bsl',name:'FC BARSALOONA',short:'BSL',call:'Barsaloona',
-      kit:{shirt:'#174d9c',stripe:'#a3123a',trim:'#f2c12e',shorts:'#174d9c',socks:'#a3123a',num:'#f2c12e'},
+    {id:'bcc',name:'BARCELONA CITY',short:'BCC',call:'Barcelona City',
+      kit:{shirt:'#2359b8',stripe:'#b92a48',trim:'#ffdf6b',shorts:'#1b2f6b',socks:'#2359b8',num:'#ffffff'},
       gk:{shirt:'#f7e23b',trim:'#1b1b2b',shorts:'#1b1b2b',socks:'#f7e23b',num:'#1b1b2b'},
       players:[
         {n:'No. 1',num:1,pos:'GK',pac:50,dri:45,pas:68,sho:25,def:30,sta:70,gk:86},
@@ -35,8 +35,8 @@ const CONFIG={
         {n:'No. 9',num:9,pos:'ST',pac:80,dri:84,pas:74,sho:80,def:45,sta:80},
         {n:'No. 10',num:10,pos:'RW',pac:88,dri:93,pas:86,sho:82,def:35,sta:80}
       ]},
-    {id:'mdg',name:'REAL MADRIDGE',short:'MDG',call:'Madridge',
-      kit:{shirt:'#f4f4f0',trim:'#c9a227',shorts:'#f4f4f0',socks:'#f4f4f0',num:'#1b2558'},
+    {id:'mdc',name:'MADRID CITY',short:'MDC',call:'Madrid City',
+      kit:{shirt:'#f1f3fa',trim:'#3a4fa3',shorts:'#f1f3fa',socks:'#dfe4f5',num:'#3a4fa3'},
       gk:{shirt:'#ff8a3d',trim:'#1b2558',shorts:'#1b2558',socks:'#ff8a3d',num:'#1b2558'},
       players:[
         {n:'No. 1',num:1,pos:'GK',pac:48,dri:40,pas:64,sho:25,def:30,sta:70,gk:89},

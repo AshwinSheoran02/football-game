@@ -366,7 +366,7 @@ function drawPlayer(p,J){
   const torso=()=>{
     polyW([J.shL,J.shR,J.wR,J.wL],.14*S,k.shirt,ol);
     // striped shirts (blaugrana)
-    if(k.stripe&&!p.isGK){const sg=[];for(const t of [.2,.5,.8])sg.push([mixP(mixP(J.shL,J.shR,t),mixP(J.wL,J.wR,t),.06),mixP(mixP(J.shL,J.shR,t),mixP(J.wL,J.wR,t),.98),.06*S,k.stripe,1]);drawGroup(sg,0)}
+    if(k.stripe&&!p.isGK){const sg=[];for(const t of [.29,.71])sg.push([mixP(mixP(J.shL,J.shR,t),mixP(J.wL,J.wR,t),.06),mixP(mixP(J.shL,J.shR,t),mixP(J.wL,J.wR,t),.98),.085*S,k.stripe,1]);drawGroup(sg,0)}
     torsoLight([J.shL,J.shR,J.wR,J.wL]);
     // back number when we see his back
     const back=P(vadd(J.neck,vmul(J.ff,.2))).zc>P(J.neck).zc;
@@ -383,16 +383,16 @@ function drawPlayer(p,J){
 // ---------- hair ----------
 // cut, colour, beard and skin for each of the ten starters
 const HAIRDO={ // by club and shirt number
-  'bsl1':{cut:'short',c:'#4a2f1d',beard:1,skin:'#efbd92'},
-  'bsl23':{cut:'locs',c:'#1d1512',skin:'#7a4a2c'},
-  'bsl8':{cut:'messy',c:'#3b2618',beard:1,skin:'#e6b085'},
-  'bsl11':{cut:'curly',c:'#21150f',beard:1,skin:'#c98d60'},
-  'bsl10':{cut:'curly',c:'#2a1a11',tip:'#a8763a',skin:'#a86c43'},
-  'mdg1':{cut:'quiff',c:'#5a3b22',beard:1,skin:'#efbd92'},
-  'mdg16':{cut:'fade',c:'#17110f',beard:1,skin:'#5e3822'},
-  'mdg5':{cut:'fade',c:'#1f1511',tall:1,skin:'#a86c43'},
-  'mdg7':{cut:'twists',c:'#17110f',skin:'#5e3822'},
-  'mdg10':{cut:'buzz',c:'#1b1310',skin:'#7a4a2c'},
+  'bcc1':{cut:'short',c:'#4a2f1d',beard:1,skin:'#efbd92'},
+  'bcc23':{cut:'locs',c:'#1d1512',skin:'#7a4a2c'},
+  'bcc8':{cut:'messy',c:'#3b2618',beard:1,skin:'#e6b085'},
+  'bcc11':{cut:'curly',c:'#21150f',beard:1,skin:'#c98d60'},
+  'bcc10':{cut:'curly',c:'#2a1a11',tip:'#a8763a',skin:'#a86c43'},
+  'mdc1':{cut:'quiff',c:'#5a3b22',beard:1,skin:'#efbd92'},
+  'mdc16':{cut:'fade',c:'#17110f',beard:1,skin:'#5e3822'},
+  'mdc5':{cut:'fade',c:'#1f1511',tall:1,skin:'#a86c43'},
+  'mdc7':{cut:'twists',c:'#17110f',skin:'#5e3822'},
+  'mdc10':{cut:'buzz',c:'#1b1310',skin:'#7a4a2c'},
 };
 // a hairstyle is a set of tufts sitting on the skull, in head units: r right, u up, f forward, s size
 const CUTS={};
@@ -549,7 +549,11 @@ function drawMarker(p,J){
   const sz=clamp(h.s*.35,7,13);
   ctx.fillStyle='#c8f031';ctx.strokeStyle=OUTL;ctx.lineWidth=2.5;
   ctx.beginPath();ctx.moveTo(h.x-sz,y-sz*.9);ctx.lineTo(h.x+sz,y-sz*.9);ctx.lineTo(h.x,y);ctx.closePath();ctx.stroke();ctx.fill();
-  const tw=46,ty=y-sz-8;
+  const nm=String(p.num); // shirt number, not a name
+  ctx.font='16px Anton, Impact, sans-serif';ctx.textAlign='center';ctx.textBaseline='bottom';
+  const tw=Math.max(32,ctx.measureText(nm).width+14),ty=y-sz-5;
+  ctx.fillStyle='rgba(8,13,46,.82)';roundRect(h.x-tw/2,ty-20,tw,20,5);ctx.fill();
+  ctx.fillStyle='#fff';ctx.fillText(nm,h.x,ty-1);
   // stamina
   const bw=tw-6;ctx.fillStyle='rgba(255,255,255,.18)';ctx.fillRect(h.x-bw/2,ty+1,bw,3);
   ctx.fillStyle=p.stam>.35?'#c8f031':'#ff9f1c';ctx.fillRect(h.x-bw/2,ty+1,bw*p.stam,3);

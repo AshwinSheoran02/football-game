@@ -311,11 +311,11 @@ function triggerActions(p){
       case 'dive':{
         const dv=p.dive;if(!dv)break;
         const fr=frameOf(p.face),side=((dv.z1-dv.z0)*fr.r.z+(dv.x1-dv.x0)*fr.r.x)<0;
-        if(dv.set){playAct(p,[[.08,A.gkSet],[Math.max(.12,dv.dur),A.gkCatch],[dv.dur+.25,A.gkHold]],'catch');break}
+        if(dv.set){playAct(p,[[.08,A.gkSet],[Math.max(.12,dv.dur),A.gkCatch],[dv.dur+.25,A.gkHold]],'bccch');break}
         if(dv.y<.35&&Math.abs(dv.z1-dv.z0)<.6){playAct(p,[[.18,A.gkSmother],[1.2,A.gkSmother]],'smother',{hold:true});break}
         const pose=dv.y>1.2?A.gkDiveHi:A.gkDiveLo;
         playAct(p,[[.06,A.gkSet],[Math.max(.14,dv.dur),pose],[dv.dur+.35,A.gkLie]],'dive',{mir:side,hold:true});break;}
-      case 'gkhold':playAct(p,[[.1,A.gkCatch],[.35,A.gkHold]],'catch',{hold:true});break;
+      case 'gkhold':playAct(p,[[.1,A.gkCatch],[.35,A.gkHold]],'bccch',{hold:true});break;
       case 'celebrate':{
         const kn=Math.random()<.4;
         if(kn&&p===M.lastGoal?.scorer)playAct(p,[[.4,A.celeb],[.7,A.kneeSlide],[2,A.kneeSlide],[2.6,A.celeb]],'celebrate',{hold:true});
