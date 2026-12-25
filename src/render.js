@@ -78,13 +78,6 @@ function noise(dur,vol,fq,q,delay=0,type='bandpass'){
   const g=AU.c.createGain();g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.0008,t+dur);
   s.connect(fl);fl.connect(g);g.connect(AU.m);s.start(t,Math.random()*1.5);s.stop(t+dur+.02);
 }
-// rain hiss on the stands, only when it is raining
-function setRain(){
-  if(!AU.c)return;
-  if(!AU.rain){const s=AU.c.createBufferSource();s.buffer=AU.pb;s.loop=true;const hp=AU.c.createBiquadFilter();hp.type='highpass';hp.frequency.value=1800;
-    const lp=AU.c.createBiquadFilter();lp.type='lowpass';lp.frequency.value=7000;const g=AU.c.createGain();g.gain.value=0;s.connect(hp);hp.connect(lp);lp.connect(g);g.connect(AU.m);s.start();AU.rain=g}
-  AU.rain.gain.setTargetAtTime(M.cond==='rain'?.06:0,AU.c.currentTime,.4);
-}
 const sfx={
   kick(p){p=clamp(p,0,1);tone(120,.09,.3+.4*p,'sine',55);noise(.05,.25+.35*p,1500,1.2)},
   touch(){tone(160,.05,.12,'sine',90);noise(.025,.06,900,1)},

@@ -52,7 +52,7 @@ function pickReceiver(p,dir,kind){
   for(const q of active(tm)){
     if(q===p)continue;
     const dx=q.x-p.x,dz=q.z-p.z,d=hyp(dx,dz);if(d<2.5||d>(kind==='ground'?42:65))continue;
-    if(q.isGK&&relX(tm,p.x)>-.3)continue;
+    if(q.isGK&&(relX(tm,p.x)>-.3||kind==='loft'||!p.human&&M.T<(tm.noBack||0)))continue;
     const ang=Math.acos(clamp((dx*dir.x+dz*dir.z)/d,-1,1));
     if(ang>cone*wide*1.7)continue;
     if(q.ai.onetwo>M.T)near0=1;else near0=0;
@@ -219,6 +219,7 @@ function shoot(p,k){
     kickBall(p,(gx-sx)/L2*v,vy,(aimz-sz)/L2*v,kind);
     const bb=M.ball;bb.curlT=T;const ax=-side*2*bend/(T*T);bb.az=ax;bb.ax=0;bb.ver++;
     M.stats.onT[tm.idx]-=bb.kick.onTarget?1:0;bb.kick.onTarget=shotOnTarget(tm);M.stats.onT[tm.idx]+=bb.kick.onTarget?1:0;
+    if(M.curShot){const c=shotCross(tm);M.curShot.u=c?c.u:null;M.curShot.y=c?c.y:0;M.curShot.res=c?'off':'short'}
     return;
   }
   const T=dist/v,vy=(ty-b.y+.5*GRAV*T*T)/T;
@@ -330,11 +331,13 @@ function stumble(p,t,fall){
 }
 
 // ================= keepers =================
+const GKF=.75; // overall keeper level (1 = as before): about 10-16% fewer shots saved, measured in test/gkrate.mjs
 function gkInBox(p){return inBox(p.team,p.x,p.z)&&Math.abs(p.x)<HL+.5}
 function gkCatch(p){
   const b=M.ball;
   b.owner=null;b.held=p;b.lastTouch=p;b.kick=null;b.intended=null;M.lastTouchTeam=p.team.idx;
   setBallVel(0,0,0);
+  if(M.curShot&&M.curShot.tm!==p.team.idx)endShot('saved');M.curShot=null;
   p.state='gkhold';p.stT=0;p.stDur=0;p.dive=null;p.gkWait=rnd(1.2,2.4);
   ev('catch',{p});
   if(p.team.human)setCtrl(p.team,p);
@@ -363,11 +366,11 @@ function gkThink(p,dt){
       // hands reach: a capsule from the body toward the dive side
       const hx=p.x,hz=p.z,hy=lerp(1.1,dv.y,easeOut(u));
       const dz=b.z-hz,dy=b.y-hy,dx=b.x-hx;
-      if(Math.abs(dx)<.55&&Math.abs(dz)<.9&&Math.abs(dy)<.9){
+      if(Math.abs(dx)<.55&&Math.abs(dz)<.9*GKF&&Math.abs(dy)<.9*GKF){
         dv.done=true;
         const sp=hyp(b.vx,b.vy,b.vz);
-        const catchOK=sp<20*p.r.gk+3&&Math.abs(dz)<.6&&Math.random()<.85;
-        M.stats.saves=(M.stats.saves||0)+1;ev('save',{p});
+        const catchOK=sp<(20*p.r.gk+3)*GKF&&Math.abs(dz)<.6*GKF&&Math.random()<.85;
+        M.stats.saves=(M.stats.saves||0)+1;M.stats.saves2[tm.idx]++;ev('save',{p});endShot('saved');
         if(catchOK){gkCatch(p);return true}else gkParry(p,sp>24);
       }
     }
@@ -391,13 +394,13 @@ function gkReact(p){
   const nearKeeper=hyp(hit.z-p.z,hit.y-1)<1.3;
   if(!onTarget&&!nearKeeper)return;
   const cpu=!tm.human||M.demo;
-  const react=(.2-p.r.gk*.08)*(cpu?DIFFS[M.diff].react/.22*.6+.4:1);
+  const react=(.2-p.r.gk*.08)/GKF*(cpu?DIFFS[M.diff].react/.22*.6+.4:1);
   if(!p.ai.shotSeen||p.ai.shotSeen.ver!==b.ver){p.ai.shotSeen={ver:b.ver,t:M.T};return}
   if(M.T-p.ai.shotSeen.t<react)return;
   const tLeft=hit.t-(M.T-p.ai.shotSeen.t)*0;
   const dz=hit.z-p.z,dy=hit.y;
   const reachTime=Math.max(.12,tLeft-.04);
-  const skill=(cpu?DIFFS[M.diff].keeper:1)*(.75+.5*p.r.gk);
+  const skill=GKF*(cpu?DIFFS[M.diff].keeper:1)*(.75+.5*p.r.gk);
   if(Math.abs(dz)<.7&&dy<1.9){
     // straight at him: step into line, catch at body height
     p.state='dive';p.stT=0;p.stDur=Math.max(.2,reachTime);

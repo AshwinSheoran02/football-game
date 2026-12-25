@@ -183,7 +183,7 @@ function aiPlayer(p,dt){
   if(!canAct(p)){p.mx=p.mz=0;return}
   if(p.isGK&&b.owner===p){ // ball at the keeper's feet: a quick pass out
     p.mx=p.mz=0;p.ai.feetT=(p.ai.feetT||0)+dt;let near=99;for(const o of active(other(tm)))near=Math.min(near,hyp(o.x-p.x,o.z-p.z));
-    if(p.ai.feetT>(near<5?.1:.7)){p.ai.feetT=0;const o=near<3?null:bestOption(p,near);doAction(p,o&&o.act&&o.kind==='pass'?o.act:{kind:'loft',power:.7,aim:{x:tm.dir,z:0}},false)}
+    if(p.ai.feetT>(near<5?.1:.7)){p.ai.feetT=0;tm.noBack=M.T+14;const g=gkOutlet(p);doAction(p,!g.long&&near>4?{kind:'pass',power:.5,to:g.q}:{kind:'loft',power:.7,aim:{x:tm.dir,z:0},to:g.q},false)}
     return}
   if(p.isGK){aiKeeper(p,dt);return}
   if(b.owner===p){aiCarrier(p,dt);return}
@@ -229,8 +229,10 @@ function goToBall(p,dt){
   if(p.sprint){p.mx=(it.x-p.x)/dd;p.mz=(it.z-p.z)/dd}
   if(dd<1.2&&it.t>.25){const k=clamp(dd/1.2,.1,1);p.mx*=k;p.mz*=k;p.sprint=false}
   if(p.spd<4)faceTo(p,b.x-p.x,b.z-p.z,9,dt);
-  if(b.y>1.25&&b.y<2.9&&hyp(b.x-p.x,b.z-p.z)<2.2&&!p.queued){
-    const inOpp=relX(tm,p.x)>.5&&Math.abs(p.z)<BOXW;
+  // with time on the ball he brings it down; he only heads it at goal, or when someone is challenging him
+  let nr=99;for(const o of active(other(tm)))nr=Math.min(nr,hyp(o.x-p.x,o.z-p.z));
+  const inOpp=relX(tm,p.x)>.5&&Math.abs(p.z)<BOXW,thrown=b.kick&&b.kick.to===p&&/throw/.test(b.kick.type);
+  if(b.y>1.25&&b.y<2.9&&hyp(b.x-p.x,b.z-p.z)<2.2&&!p.queued&&!thrown&&(inOpp||nr<2.6)){
     p.queued={kind:'header',hkind:inOpp?'shot':(tm.attack?'pass':'clear'),power:.75,until:M.T+.6};
   }
 }
@@ -388,14 +390,16 @@ function bestOption(p,near){
   for(const q of active(tm)){
     if(q===p||q.state!=='move'&&q.state!=='kick')continue;
     const dd=hyp(q.x-p.x,q.z-p.z);if(dd<3.5||dd>38)continue;
-    if(q.isGK&&(relX(tm,p.x)>-.35||near>2.5))continue;
+    // the keeper is a last resort: only when pressed deep, and never just after he played it out
+    if(q.isGK&&(relX(tm,p.x)>-.5||near>1.5||M.T<(tm.noBack||0)))continue;
     // he passes to where the man will be, not where he is
     const t=dd/21,qx=q.x+q.vx*t,qz=q.z+q.vz*t;
     if(q.x*tm.dir>tm.offLine+.3&&q.x>p.x===tm.dir>0&&q.x*tm.dir>THIRD)continue;
     let o2=99;for(const o of active(op))if(!o.isGK)o2=Math.min(o2,hyp(o.x+o.vx*t*.7-qx,o.z+o.vz*t*.7-qz));
     const prog=(qx-p.x)*tm.dir,risk=laneRisk(p.x,p.z,qx,qz,op,20),qd=hyp(gx-qx,qz);
     let s=prog*.045+Math.min(o2,6)*.15-risk*2.6-.25+noise()+(near<2.5?.45:0)+(q.ai.onetwo>M.T?.5:0)+Math.max(0,14-qd)*.05*(o2>1.5?1:.3);
-    if(q.isGK)s-=.7;
+    if(q.isGK)s-=1.1;
+    else if(M.T<(tm.noBack||0)){s+=clamp(prog*.05,-.6,.5)} // building from the back: play forward
     // give-and-go: he passes and moves
     const go=SLOTS[p.slot].line>1&&prog>-3&&near<4&&Math.random()<.45;
     if(risk>.55&&dd>13)opts.push({kind:'loft',s:s+risk*2.2-.55,act:{kind:'loft',power:.4,to:q}});
@@ -430,15 +434,23 @@ function aiKeeper(p,dt){
     p.state='dive';p.stT=0;p.stDur=.6;p.dive={x0:p.x,z0:p.z,x1:b.x,z1:b.z,y:.25,dur:.25,side:sgn(b.z-p.z),low:true,done:false};
   }
 }
+// who the CPU keeper plays it to: a man in real space who can turn and go, otherwise long to the best target up front
+function gkOutlet(p){
+  const tm=p.team,op=other(tm);let sh=null,ss=-1e9,lo=null,ls=-1e9;
+  for(const q of active(tm)){
+    if(q===p)continue;let o2=99;for(const o of active(op))if(!o.isGK)o2=Math.min(o2,hyp(o.x-q.x,o.z-q.z));
+    const dd=hyp(q.x-p.x,q.z-p.z),up=(q.x-p.x)*tm.dir;
+    if(o2>5&&dd<24&&up>4){const s=Math.min(o2,9)*.12+up*.03-laneRisk(p.x,p.z,q.x,q.z,op,18)*1.5;if(s>ss){ss=s;sh=q}}
+    if(up>14){const s=Math.min(o2,6)*.12+up*.015;if(s>ls){ls=s;lo=q}}
+  }
+  return sh&&ss>.5?{q:sh,long:false}:{q:lo,long:true};
+}
 function gkAIDistribute(p){
-  const tm=p.team,op=other(tm);
-  let best=null,bs=-1e9;
-  for(const q of active(tm)){if(q===p)continue;let o2=99;for(const o of active(op))o2=Math.min(o2,hyp(o.x-q.x,o.z-q.z));const dd=hyp(q.x-p.x,q.z-p.z);const s=Math.min(o2,10)*.2-Math.abs(dd-16)*.03+(dd<26&&o2>4?1:0);if(s>bs){bs=s;best=q}}
-  const dd=best?hyp(best.x-p.x,best.z-p.z):50;
-  gkDistribute(p,dd<32&&bs>1?'gkthrow':'gkkick',best?{x:best.x-p.x,z:best.z-p.z}:{x:tm.dir,z:0},dd<32?.5:.85,best);
+  const tm=p.team,g=gkOutlet(p),q=g.q;
+  gkDistribute(p,g.long?'gkkick':'gkthrow',q?{x:q.x-p.x,z:q.z-p.z}:{x:tm.dir,z:0},g.long?.85:.5,q);
 }
 function gkDistribute(p,kind,aim,power,to){
-  const b=M.ball,tm=p.team;
+  const b=M.ball,tm=p.team;tm.noBack=M.T+14;
   b.held=null;b.x=p.x+tm.dir*.5;b.z=p.z;b.y=kind==='gkthrow'?1.6:.6;
   let ax=aim.x,az=aim.z;if(hyp(ax,az)<.2){ax=tm.dir;az=0}
   const l=hyp(ax,az);ax/=l;az/=l;
@@ -447,7 +459,7 @@ function gkDistribute(p,kind,aim,power,to){
   if(to){tx=to.x+to.vx*.6;tz=to.z+to.vz*.6}else{const L=kind==='gkthrow'?14:34;tx=p.x+ax*L;tz=p.z+az*L}
   tx=clamp(tx,-HL+2,HL-2);tz=clamp(tz,-HW+2,HW-2);
   const L=hyp(tx-b.x,tz-b.z),T=kind==='gkthrow'?.3+L*.03:.9+L*.03;
-  const vy=(1-b.y+.5*GRAV*T*T)/T;
+  const vy=((kind==='gkthrow'?.35:1)-b.y+.5*GRAV*T*T)/T;
   kickBall(p,(tx-b.x)/L*L/T,vy,(tz-b.z)/L*L/T,kind,{to});
   p.state='kick';p.kick={kind,done:true,tC:0};p.stT=0;p.stDur=.45;p.kickCD=.6;
   if(to)to.ai.recvT=M.T;
@@ -564,11 +576,11 @@ function foul(p,victim,hard){
 function blueCard(p){
   const tm=p.team;
   if(tm.players.filter(q=>q.off).length>=2){M.forfeit=tm;M.state='fulltime';ev('fulltime',{forfeit:tm});return}
-  p.yellow=0;p.off=true;p.sinT=60*M.fullLen/420;ev('blue',{p});
+  M.stats.blues[tm.idx]++;p.yellow=0;p.off=true;p.sinT=60*M.fullLen/420;ev('blue',{p});
   if(tm.ctrl===p){p.human=false;tm.ctrl=null;setCtrl(tm,bestDefender(tm,p)||tm.players[0])}
 }
 function binStep(dt){for(const p of M.players)if(p.off){p.sinT-=dt;if(p.sinT<=0){p.off=false;p.state='move';p.spd=p.vx=p.vz=0;p.x=-p.team.dir*2;p.z=-HW+.8;p.face=p.dir=0;p.ai.it=null;p.ai.run=null;ev('binback',{p})}}}
-function callOffside(p){ev('offside',{p});setPiece('freekick',other(p.team),p.x,p.z,{offside:true})}
+function callOffside(p){M.stats.offs[p.team.idx]++;ev('offside',{p});setPiece('freekick',other(p.team),p.x,p.z,{offside:true})}
 function checkOut(){
   const b=M.ball;if(M.state!=='play')return;
   if(M.so){
@@ -589,6 +601,10 @@ function checkOut(){
   if(Math.abs(b.z)>HW+.15){const tm=M.teams[1-M.lastTouchTeam]||M.teams[0];setPiece('throwin',tm,clamp(b.x,-HL+1,HL-1),sgn(b.z)*(HW+.3))}
 }
 function goal(tm){
+  {const b=M.ball,by=b.lastTouch,u=-b.z*tm.dir;let c=M.curShot;
+    if(!(c&&c.tm===tm.idx)&&by&&by.team===tm&&!M.so){ // a pass or a rebound that rolled in still counts as a shot
+      c={tm:tm.idx,p:by,fx:(b.kick&&b.kick.p===by?HL-6:b.x*tm.dir),fu:u,v:hyp(b.vx,b.vy,b.vz),so:false,t:M.clock+(M.extra?M.fullLen:0)};M.shots.push(c);M.stats.shots[tm.idx]++;M.stats.onT[tm.idx]++}
+    if(c&&c.tm===tm.idx){c.res='goal';c.u=u;c.y=b.y}M.curShot=null}
   tm.score++;M.state='goal';M.goalT=0;M.lastGoal={team:tm.idx,scorer:M.ball.lastTouch&&M.ball.lastTouch.team===tm?M.ball.lastTouch:null,t:M.T,own:M.ball.lastTouch&&M.ball.lastTouch.team!==tm};
   for(const p of other(tm).players)if(p.off)p.sinT*=.5; // conceding shortens the sin bin
   ev('goal',{tm,scorer:M.lastGoal.scorer});
@@ -596,6 +612,7 @@ function goal(tm){
 }
 // place players for a restart
 function setPiece(type,tm,x,z,opt){
+  M.curShot=null;
   if(M.buzzer&&type!=='penalty'){M.state='play';endPeriod();return} // time was already up
   const b=M.ball;
   M.state='setp';M.setp={type,team:tm,x,z,t:0,taker:null,opt:opt||{},aim:{x:tm.dir,z:0},ready:false};
@@ -694,7 +711,7 @@ function takeSetPiece(kind,aim,power,extra){
     return;
   }
   if(sp.type==='goalkick'){
-    const gk=p;b.held=null;
+    const gk=p;b.held=null;gk.team.noBack=M.T+14;
     gk.state='move';startKick(gk,{kind:kind==='long'?'loft':'pass',power:kind==='long'?.9:.45,aim,to:extra&&extra.to},true);
     return;
   }
@@ -707,7 +724,7 @@ function aiSetPiece(){
   switch(sp.type){
     case 'kickoff':takeSetPiece('pass',null,.3,{to:sp.to});break;
     case 'throwin':takeSetPiece('short',null,.5);break;
-    case 'goalkick':{const q=pickReceiver(p,{x:tm.dir,z:0,neutral:true},'ground');takeSetPiece(Math.random()<.45&&q?'short':'long',null,.6,{to:Math.random()<.45?q:null});break}
+    case 'goalkick':{const g=gkOutlet(p);takeSetPiece(g.long?'long':'short',null,.6,{to:g.q});break}
     case 'corner':takeSetPiece('cross',null,.6);break;
     case 'penalty':{const z=pick([-1,1])*rnd(1.2,3.1);takeSetPiece('pen',null,rnd(.5,.85),{aimZ:z,aimY:rnd(.2,1.6)});M.penAim=z;break}
     case 'freekick':{
@@ -787,16 +804,27 @@ function step(dt){
     if(M.state==='play'){if(!M.so)shoulder(dt);ballContacts();checkOut()}
   }
   // full time. Buzzer beater: a shot already on its way is allowed to finish
-  if(M.state==='play'&&!M.so&&M.clock>=M.halfLen){
+  // time lost to goals, fouls and dead balls comes back as added time, announced when the seven minutes are up
+  if((M.state==='setp'||M.state==='goal')&&!M.so&&!M.extra)M.stopT+=dt;
+  if(M.state==='play'&&!M.so&&!M.added&&!M.extra&&M.clock>=M.halfLen){
+    M.added=true;const f=420/M.fullLen,want=(M.stopT*.22+2*(M.stats.yellows[0]+M.stats.yellows[1])+4*(M.stats.blues[0]+M.stats.blues[1]))*f;
+    M.addT=clamp(Math.round(want/10)*10,10,60)/f;ev('added',{secs:Math.round(M.addT*f)});
+  }
+  if(M.state==='play'&&!M.so&&M.clock>=M.halfLen+M.addT){
     const shot=!b.owner&&!b.held&&(b.kick&&b.kick.shot||b.lastTouch&&b.lastTouch.isGK)&&M.T-(M.shotT??-9)<2.2&&hyp(b.vx,b.vz)>3;
     if(shot){if(!M.buzzer){M.buzzer=true;ev('buzzer')}return}
     endPeriod();
   }
 }
-// one seven-minute period; level games get a short extra period, then penalties
+// seven minutes plus added time. Level: extra time, two halves of a minute each. Still level: penalties
 function endPeriod(){
   M.buzzer=false;const level=M.teams[0].score===M.teams[1].score;
-  if(level&&M.pensOnDraw&&!M.extra){M.extra=true;M.clock=0;M.halfLen=M.fullLen*2/7;ev('extratime');kickoffSetup(Math.random()<.5?0:1);return}
+  if(level&&M.pensOnDraw&&!M.extra){
+    M.extra=true;M.etHalf=1;M.clock=0;M.addT=0;M.halfLen=M.fullLen/7;M.etFirst=Math.random()<.5?0:1;
+    for(const p of M.players)p.stam=Math.min(1,p.stam+.4);
+    ev('extratime',{half:1});kickoffSetup(M.etFirst);return;
+  }
+  if(M.extra&&M.etHalf===1){M.etHalf=2;M.halfLen=M.fullLen*2/7;M.clock=M.fullLen/7;ev('extratime',{half:2});kickoffSetup(1-M.etFirst);return}
   if(level&&M.pensOnDraw){ev('fulltime',{draw:true});for(const p of M.players)p.off=false;startShootout();return}
   M.state='fulltime';ev('fulltime');
 }
@@ -808,7 +836,7 @@ function prepFirstTime(p){
     if(k.y<(head?2.75:1.25)&&(!head||k.y>1.15)&&hyp(k.x-p.x-p.vx*k.t,k.z-p.z-p.vz*k.t)<(yours(p)?.95:.75)){
       p.queued=null;startKick(p,q,false);p.kick.tC=Math.max(.02,k.t);p.kick.ft=true;p.stDur=p.kick.tC+.24;return}}
 }
-function afterGoal(){if(M.clock>=M.halfLen){M.state='play';endPeriod();return}const conceded=M.teams[1-M.lastGoal.team];kickoffSetup(conceded.idx)}
+function afterGoal(){if(M.clock>=M.halfLen+M.addT&&(M.added||M.extra)){M.state='play';endPeriod();return}const conceded=M.teams[1-M.lastGoal.team];kickoffSetup(conceded.idx)}
 // human set pieces: aim with the stick, A pass, X cross/long, B shot (free kicks, penalties)
 function humanSetPiece(sp){
   const dn=INP.down,up=INP.up,h=INP.held,p=sp.taker;
@@ -845,7 +873,7 @@ function penaltyKeeperHook(){
   if(!k||k.type!=='pen'||k.gkDone)return;k.gkDone=true;
   const tm=other(k.team),g=tm.players[0];
   // the CPU keeper guesses the right side about half the time (less on the easy levels)
-  const right=.5*D(tm).keeper;
+  const right=.5*GKF*D(tm).keeper;
   let side=M.penGuess&&tm.human&&!M.demo?M.penGuess:(Math.random()<right?sgn(M.penAim||1):-sgn(M.penAim||1));
   if(Math.random()<.12)side=0;
   const T=.3;

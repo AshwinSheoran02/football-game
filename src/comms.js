@@ -17,6 +17,8 @@ const LINES={
   blue:['Blue card! {p} sits out a minute.','{p} is sent to the sin bin, {t} are a man short.'],
   launch:['The ball is in, and it\'s a race!','Launched! Who gets there first?'],
   extratime:['Nothing between them, so we play extra time.'],
+  added:['{n} seconds of added time.','The board goes up: {n} seconds to play.'],
+  extra2:['Second half of extra time.'],
   buzzer:['Time is up, but that shot still counts!'],
   onetwo:['Lovely one-two.','{p} gives and goes.'],
   offside:['Flag\'s up, offside.','He\'s strayed offside.','Offside, the run was too early.'],
@@ -77,7 +79,8 @@ function commEvent(e){
     case 'yellow':commSay('yellow',{p:P(e.p)},2);break;
     case 'blue':commSay('blue',{p:P(e.p),t:T(e.p.team)},3);break;
     case 'launch':commSay('launch',{},2);break;
-    case 'extratime':commSay('extratime',{},3);break;
+    case 'extratime':commSay(e.half===2?'extra2':'extratime',{},3);break;
+    case 'added':commSay('added',{n:e.secs},3);break;
     case 'buzzer':commSay('buzzer',{},3);break;
     case 'onetwo':commSay('onetwo',{p:P(e.p)},0);break;
     case 'offside':commSay('offside',{},1);break;

@@ -101,7 +101,8 @@ function setupMatch(t0,t1,opts){
   for(const tm of M.teams){
     cfgPlayers(tm.cfg).forEach((c,s)=>{const p=mkPlayer(tm,s,c);tm.players.push(p);M.players.push(p)});
   }
-  M.stats={poss:[0,0],shots:[0,0],onT:[0,0],passA:[0,0],passC:[0,0],tackles:[0,0],fouls:[0,0],yellows:[0,0],corners:[0,0]};
+  M.shots=[];M.curShot=null;M.stopT=0;M.addT=0;M.added=false;M.etHalf=0;
+  M.stats={saves2:[0,0],offs:[0,0],poss:[0,0],shots:[0,0],onT:[0,0],passA:[0,0],passC:[0,0],tackles:[0,0],fouls:[0,0],yellows:[0,0],blues:[0,0],corners:[0,0]};
   launchSetup();
 }
 function cfgPlayers(cfg){return CONFIG.rush[cfg.id].map(n=>cfg.players.find(p=>p.n===n))}
@@ -191,10 +192,10 @@ function stepBall(b,dt,live){
     if(Math.abs(b.x-gx)<.4){
       for(const pz2 of [-GW,GW]){
         const dx=b.x-gx,dz=b.z-pz2,d=hyp(dx,dz);
-        if(d<BR+.06&&b.y<GH+.06){const nx=dx/d,nz=dz/d,vn=b.vx*nx+b.vz*nz;if(vn<0){b.vx-=1.7*vn*nx;b.vz-=1.7*vn*nz;if(live)ev('post',{v:-vn})}b.x=gx+nx*(BR+.061);b.z=pz2+nz*(BR+.061)}
+        if(d<BR+.06&&b.y<GH+.06){const nx=dx/d,nz=dz/d,vn=b.vx*nx+b.vz*nz;if(vn<0){b.vx-=1.7*vn*nx;b.vz-=1.7*vn*nz;if(live){ev('post',{v:-vn});endShot('post')}}b.x=gx+nx*(BR+.061);b.z=pz2+nz*(BR+.061)}
       }
       if(Math.abs(b.z)<GW){const dx=b.x-gx,dy=b.y-GH,d=hyp(dx,dy);
-        if(d<BR+.06){const nx=dx/d,ny=dy/d,vn=b.vx*nx+b.vy*ny;if(vn<0){b.vx-=1.7*vn*nx;b.vy-=1.7*vn*ny;if(live)ev('post',{v:-vn})}b.x=gx+nx*(BR+.061);b.y=GH+ny*(BR+.061)}}
+        if(d<BR+.06){const nx=dx/d,ny=dy/d,vn=b.vx*nx+b.vy*ny;if(vn<0){b.vx-=1.7*vn*nx;b.vy-=1.7*vn*ny;if(live){ev('post',{v:-vn});endShot('post')}}b.x=gx+nx*(BR+.061);b.y=GH+ny*(BR+.061)}}
     }
     // inside the net: soak up the ball
     if(s*b.x>HL&&Math.abs(b.z)<GW+.05&&b.y<GH){
@@ -240,12 +241,25 @@ function kickBall(p,vx,vy,vz,type,extra){
   if(['pass','through','loft','lthrough','cross','header'].includes(type))b.kick.offside=offsideSet(p);
   p.kickCD=.32;p.touchCD=.2;
   if(['pass','through','loft','lthrough','cross'].includes(type)){M.stats.passA[p.team.idx]++;b.kick.pass=true}
-  if(['shot','finesse','chip','power','fkshot','pen'].includes(type)){
+  if(['shot','finesse','chip','power','fkshot','pen'].includes(type)||extra&&extra.shot){
     M.stats.shots[p.team.idx]++;b.kick.shot=true;
     const onT=shotOnTarget(p.team);b.kick.onTarget=onT;if(onT)M.stats.onT[p.team.idx]++;
+    logShot(p,hyp(vx,vy,vz));
   }
   ev('kick',{p,kind:type,power:hyp(vx,vy,vz)});
 }
+// shot log for the end screen: where it was struck from, where it crossed the line, and what became of it.
+// u runs across the goal as the shooter sees it: -GW = left post, +GW = right post
+function shotCross(tm){
+  const s=Math.sign(goalX(tm));for(const q of predict())if(s*q.x>=HL)return {u:-q.z*tm.dir,y:Math.max(0,q.y)};
+  return null;
+}
+function logShot(p,v){
+  const c=shotCross(p.team);
+  M.curShot={tm:p.team.idx,p,fx:M.ball.x*p.team.dir,fu:-M.ball.z*p.team.dir,u:c?c.u:null,y:c?c.y:0,v,res:c?'off':'short',so:!!M.so,t:M.clock+(M.extra?M.fullLen:0)};
+  M.shots.push(M.curShot);
+}
+function endShot(res){const c=M.curShot;if(c){c.res=res;if(res==='post'){c.u=-M.ball.z*M.teams[c.tm].dir;c.y=M.ball.y}if(res!=='saved'&&res!=='post')M.curShot=null}}
 function shotOnTarget(tm){
   // predicted crossing of the goal line between the posts and under the bar
   const gx=goalX(tm),pts=predict();
@@ -286,7 +300,8 @@ function receive(p,first){
   return true;
 }
 function takePossCredit(p){
-  const k=M.ball.kick;
+  const k=M.ball.kick,cs=M.curShot;
+  if(cs){if(cs.res==='off'||cs.res==='short')cs.res=p.team.idx===cs.tm||cs.res==='short'?'short':'blocked';M.curShot=null}
   if(k&&k.pass&&k.team===p.team&&k.p!==p&&!k.counted){M.stats.passC[p.team.idx]++;k.counted=true}
   if(k&&k.team!==p.team&&M.state==='play'&&p.team.human)autoSwitch(p.team,p);
 }

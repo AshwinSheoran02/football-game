@@ -128,13 +128,15 @@ function gatherInput(dt){
 // ---------- HUD ----------
 // Rush counts down. Shown as a seven-minute match whatever length you picked
 function fmtClock(){
-  const f=420/(M.fullLen||420),t=Math.max(0,Math.ceil((M.halfLen-M.clock)*f));
+  const f=420/(M.fullLen||420);
+  if(M.added&&!M.extra){const a=Math.max(0,Math.ceil((M.halfLen+M.addT-M.clock)*f));return '+0:'+String(Math.min(59,a)).padStart(2,'0')}
+  const t=Math.max(0,Math.ceil((M.halfLen-M.clock)*f));
   return Math.floor(t/60)+':'+String(t%60).padStart(2,'0');
 }
-const goalMin=()=>Math.min(9,Math.floor((M.clock+(M.extra?M.fullLen:0))*420/(M.fullLen||420)/60)+1);
+const minOf=t=>Math.min(9,Math.floor(t*420/(M.fullLen||420)/60)+1),goalMin=()=>minOf(M.extra?M.clock+M.fullLen:Math.min(M.clock,M.halfLen-.01));
 function updHUD(){
   $('#sc').textContent=M.teams[0].score+' - '+M.teams[1].score;
-  $('#clk').textContent=M.so?'PENS':M.buzzer?'BUZZER':(M.extra?'ET ':'')+fmtClock();
+  $('#clk').textContent=M.so?'PENS':M.buzzer?'BUZZER':(M.extra?'ET'+M.etHalf+' ':'')+fmtClock();
   const bin=M.players.filter(p=>p.off&&p.sinT>0&&p.sinT<1e6);
   $('#bin').classList.toggle('hidden',!bin.length);
   $('#bin').textContent=bin.map(p=>p.name.toUpperCase()+'  0:'+String(Math.min(59,Math.ceil(p.sinT*420/(M.fullLen||420)))).padStart(2,'0')).join('   ');
@@ -201,7 +203,8 @@ function handleEvents(){
       case 'launch':if(live){sfx.kick(1);sfx.whistle(1)}cam.shake=Math.max(cam.shake,3);dust(0,M.ball.z,8,1);break;
       case 'onetwo':floatTxt(e.p.x,2.4,e.p.z,'ONE-TWO','#c8f031',1);break;
       case 'buzzer':callout('BUZZER BEATER?','yel');break;
-      case 'extratime':sfx.whistle(2);callout('EXTRA TIME','lime');break;
+      case 'extratime':sfx.whistle(2);callout(e.half===1?'EXTRA TIME':'SECOND HALF','lime',e.half===1?'TWO HALVES, ONE MINUTE EACH':'OF EXTRA TIME');break;
+      case 'added':callout('+'+e.secs,'yel','SECONDS OF ADDED TIME');break;
       case 'setpiece':{
         const k=e.kind;
         if(k==='penalty'){callout('PENALTY!','red');sfx.whistle(1)}
@@ -272,15 +275,37 @@ function buildTeamSeg(){
   CONFIG.teams.forEach((t,i)=>{const b=document.createElement('button');b.dataset.v=i;b.textContent=(t.call||t.name).toUpperCase();b.className=i===userTeam?'on':'';s.appendChild(b)});
 }
 function statsTable(){
-  const S2=M.stats,tp=S2.poss[0]+S2.poss[1]||1;
-  const rows=[['POSSESSION',Math.round(100*S2.poss[0]/tp)+'%',Math.round(100*S2.poss[1]/tp)+'%'],['SHOTS',S2.shots[0],S2.shots[1]],['ON TARGET',S2.onT[0],S2.onT[1]],['PASSES',S2.passC[0]+'/'+S2.passA[0],S2.passC[1]+'/'+S2.passA[1]],['TACKLES',S2.tackles[0],S2.tackles[1]],['FOULS',S2.fouls[0],S2.fouls[1]],['CORNERS',S2.corners[0],S2.corners[1]]];
-  return `<tr><td style="color:${M.teams[0].cfg.kit.shirt}">${M.teams[0].cfg.short}</td><td></td><td style="color:${M.teams[1].cfg.kit.shirt}">${M.teams[1].cfg.short}</td></tr>`+rows.map(r=>`<tr><td>${r[1]}</td><td>${r[0]}</td><td>${r[2]}</td></tr>`).join('');
+  const S2=M.stats,tp=S2.poss[0]+S2.poss[1]||1,L=i=>M.shots.filter(s=>s.tm===i&&!s.so),n=(i,...r)=>L(i).filter(s=>r.includes(s.res)).length;
+  const pc=i=>S2.passA[i]?Math.round(100*S2.passC[i]/S2.passA[i])+'%':'0%',fast=i=>L(i).length?Math.round(Math.max(...L(i).map(s=>s.v))*3.6)+' KM/H':'-';
+  const inside=i=>L(i).filter(s=>s.fx>HL-BOXD&&Math.abs(s.fu)<BOXW).length;
+  const row=(t,f)=>[t,f(0),f(1)];
+  const rows=[row('POSSESSION',i=>Math.round(100*S2.poss[i]/tp)+'%'),row('SHOTS',i=>L(i).length),row('ON TARGET',i=>n(i,'goal','saved')),row('OFF TARGET',i=>n(i,'off','post','short')),row('BLOCKED',i=>n(i,'blocked')),row('SHOTS IN THE BOX',inside),row('FASTEST SHOT',fast),
+    row('SAVES',i=>n(1-i,'saved')),row('PASSES',i=>S2.passC[i]+'/'+S2.passA[i]),row('PASS ACCURACY',pc),row('TACKLES',i=>S2.tackles[i]),row('CORNERS',i=>S2.corners[i]),row('OFFSIDES',i=>S2.offs[i]),row('FOULS',i=>S2.fouls[i]),row('YELLOW / BLUE CARDS',i=>S2.yellows[i]+' / '+S2.blues[i])];
+  return `<tr><td>${M.teams[0].cfg.short}</td><td></td><td>${M.teams[1].cfg.short}</td></tr>`+rows.map(r=>`<tr><td>${r[1]}</td><td>${r[0]}</td><td>${r[2]}</td></tr>`).join('');
+}
+// one team's shots: where each one went at the goal (as the shooter sees it) and where it was struck from
+const SHOTC={goal:'#c8f031',saved:'#5aa2ff',post:'#ffd23f',off:'#ff5a6e',short:'#ff5a6e',blocked:'#9aa3c9'};
+function shotMap(i,so){
+  const all=M.shots.filter(s=>s.tm===i&&s.so===so),tm=M.teams[i];
+  const order={goal:2,saved:1},list=[...all].sort((a,b)=>(order[a.res]||0)-(order[b.res]||0));
+  // goal mouth, 28 px to the metre; shots that missed by a long way sit at the edge of the frame
+  const X=u=>150+clamp(u,-5,5)*28,Y=y=>104-clamp(y,0.12,3.35)*28;
+  let net='';for(let k=1;k<14;k++)net+=`M${X(-GW)+k*GW*4}  ${Y(GH)}V104`;for(let k=1;k<5;k++)net+=`M${X(-GW)} ${Y(GH)+k*GH*5.6}H${X(GW)}`;
+  const dot=(x,y,s,r)=>s.res==='goal'?`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r+1}" fill="${SHOTC.goal}" stroke="#0a0f33" stroke-width="1.5"/>`:`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r}" fill="${SHOTC[s.res]}" fill-opacity=".9" stroke="#0a0f33" stroke-width="1.2"/>`;
+  const mouth=list.filter(s=>s.u!=null&&s.res!=='blocked').map(s=>dot(X(s.u),Y(s.y),s,5)).join('');
+  let h=`<h3>${tm.cfg.name.toUpperCase()}</h3><svg viewBox="0 0 300 112" role="img" aria-label="Where ${tm.cfg.name} shots went at the goal"><rect width="300" height="112" rx="8" fill="#141c56"/><rect y="104" width="300" height="8" fill="#2f9a50"/><path d="${net}" stroke="#fff" stroke-opacity=".16" fill="none"/><path d="M${X(-GW)} 104V${Y(GH)}H${X(GW)}V104" fill="none" stroke="#fff" stroke-width="4"/>${mouth}</svg>`;
+  if(so)return h;
+  // attacking half, goal at the top
+  const k=300/(2*HW),PX=u=>150+u*k,PY=x=>5+(HL-x)*k*.62,box=(d,w)=>`M${PX(-w)} 5V${PY(HL-d)}H${PX(w)}V5`;
+  h+=`<svg viewBox="0 0 300 ${(PY(0)+4).toFixed(0)}" role="img" aria-label="Where ${tm.cfg.name} shots were taken from"><rect width="300" height="200" rx="8" fill="#2f9a50"/><path d="M2 5H298M${PX(-GW)} 5H${PX(GW)}${box(BOXD,BOXW)}${box(SIXD,SIXW)}M2 ${PY(0)}H298" fill="none" stroke="#fff" stroke-opacity=".75" stroke-width="1.5"/><path d="M${PX(-GW)} 5H${PX(GW)}" stroke="#fff" stroke-width="5"/>${list.map(s=>dot(clamp(PX(s.fu),6,294),PY(clamp(s.fx,0,HL-.6)),s,4.5)).join('')}</svg>`;
+  const g=all.filter(s=>s.res==='goal').map(s=>`${s.p.name} ${minOf(s.t)}'`).join(', ');
+  return h+(g?`<p class="scr">${g}</p>`:'');
 }
 function startMatch(m){
   mode=m;phase='live';RP.on=false;RP.buf.length=0;cam.replay=0;goalReplay=null;
   const t0=CONFIG.teams[0],t1=CONFIG.teams[1];
   setupMatch(t0,t1,m==='demo'?{human:-1,demo:true,halfLen:240,diff:2}:{human:userTeam,halfLen:userLen,diff:userDiff,demo:AUTO,pens:true});
-  setConditions(userCond);buildGrads();setRain();
+  setConditions(userCond);buildGrads();
   if(m==='match'&&matchKind==='pens'){M.events.length=0;startShootout()}
   updPens();$('#comm').classList.add('hidden');
   M.autoFlow=false;
@@ -305,14 +330,16 @@ function showFull(){
   if(M.so&&M.so.done){const k=M.so.kicks.map(x=>x.filter(Boolean).length);title=M.so.winner===me?'YOU WIN ON PENALTIES':'YOU LOSE ON PENALTIES';score=matchKind==='pens'?k[0]+'-'+k[1]:`${a}-${b} (${k[0]}-${k[1]} PENS)`}
   $('#endTitle').textContent=title;
   $('#endScore').textContent=score;$('#endWho').textContent=M.teams[0].cfg.name+'  v  '+M.teams[1].cfg.name+'  ·  '+DIFFS[M.diff].name;
-  $('#endStats').innerHTML=matchKind==='pens'?'':statsTable();$('#endScr').classList.remove('hidden');
+  const pens=matchKind==='pens';$('#endStats').innerHTML=pens?'':statsTable();
+  $('#shotA').innerHTML=shotMap(0,pens);$('#shotB').innerHTML=shotMap(1,pens);$('#endScr').scrollTop=0;
+  $('#endScr').classList.remove('hidden');
 }
 function wireUI(){
   buildTeamSeg();
   applyCam();cam.dbgZoom=ZOOM>1;
   segInit('#teamSeg',v=>userTeam=+v);segInit('#diffSeg',v=>userDiff=+v);segInit('#lenSeg',v=>userLen=+v);
   // conditions show straight away on the match behind the menu
-  segInit('#condSeg',v=>{userCond=v;setConditions(v);buildGrads();setRain()});
+  segInit('#condSeg',v=>{userCond=v;setConditions(v);buildGrads()});
   segInit('#commSeg',v=>{COMM.mode=v});
   $('#playBtn').onclick=()=>{auInit();goFull();matchKind='match';play()};
   $('#pensBtn').onclick=()=>{auInit();goFull();matchKind='pens';play()};

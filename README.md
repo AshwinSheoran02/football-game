@@ -2,7 +2,7 @@
 
 Rush (5v5) football in the browser: FC Barcelona v Real Madrid. One self-contained `index.html`, canvas 2D plus a WebGL2 pass for the pitch, no libraries.
 
-Rush rules: a 63.7 x 46.6 m pitch with full-size goals, one seven-minute period, a ball launcher and a race to start the match, offside only past the dotted lines, blue cards (a minute in the sin bin, shortened when you concede), buzzer beaters, extra time and then penalties. There is also a penalties-only mode. Conditions: night, day and rain (the ball skids). Commentary on or off.
+Rush rules: a 63.7 x 46.6 m pitch with full-size goals, one seven-minute period, a ball launcher and a race to start the match, offside only past the dotted lines, blue cards (a minute in the sin bin, shortened when you concede), added time, buzzer beaters, and for level games two one-minute halves of extra time and then penalties. The end screen maps every shot, both where it was struck from and where it went at the goal. There is also a penalties-only mode. Conditions: night, day and rain (the ball skids). Commentary on or off.
 
 Mechanics: players carry momentum (limited grip, braking and acceleration). The ball is only moved by a foot that can reach it, in time with the stride. Tackles are won by the foot reaching the ball, not by chance. Every outfield player runs his own decision loop.
 
@@ -46,5 +46,7 @@ Teams and player ratings live in `CONFIG` at the top of `src/core.js`.
 node test/feel.mjs      # dribbling, turning, passing, tackling and one-twos, measured as a human player
 node test/rush.mjs 4 420 2  # AI v AI matches: count, length in seconds, difficulty 0-3
 node test/rules.mjs     # set pieces, sin bin, buzzer beater, full time
+node test/save.mjs 4 1  # save rate and how often teams play back to their keeper
+node test/gkrate.mjs 1  # 3000 on-target shots at a keeper
 node test/shootout.mjs  # shoot-outs finish under the five-then-sudden-death rule
 ```

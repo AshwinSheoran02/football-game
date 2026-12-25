@@ -61,6 +61,7 @@ function soResult(scored,how){
   const so=M.so;if(M.state!=='play')return;
   const tm=M.teams[so.shooter];
   so.kicks[tm.idx].push(scored);
+  {const c=M.curShot;if(c){c.res=scored?'goal':how==='saved'?'saved':how==='post'?'post':'off';if(scored){c.u=-M.ball.z*tm.dir;c.y=M.ball.y}M.curShot=null}}
   ev('so_kick',{tm,p:so.taker,scored,how,keeper:other(tm).players[0]});
   if(so.taker){so.taker.state=scored?'celebrate':'deject';so.taker.stT=0}
   const g=other(tm).players[0];if(!scored&&how==='saved'&&g.state==='move'){g.state='celebrate';g.stT=0}
