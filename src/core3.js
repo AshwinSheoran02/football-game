@@ -816,7 +816,8 @@ function step(dt){
     endPeriod();
   }
 }
-// seven minutes plus added time. Level: extra time, two halves of a minute each. Still level: penalties
+// seven minutes plus added time. Level: extra time, two halves of a minute each. Still level: golden goal,
+// no clock, the next goal wins
 function endPeriod(){
   M.buzzer=false;const level=M.teams[0].score===M.teams[1].score;
   if(level&&M.pensOnDraw&&!M.extra){
@@ -825,7 +826,10 @@ function endPeriod(){
     ev('extratime',{half:1});kickoffSetup(M.etFirst);return;
   }
   if(M.extra&&M.etHalf===1){M.etHalf=2;M.halfLen=M.fullLen*2/7;M.clock=M.fullLen/7;ev('extratime',{half:2});kickoffSetup(1-M.etFirst);return}
-  if(level&&M.pensOnDraw){ev('fulltime',{draw:true});for(const p of M.players)p.off=false;startShootout();return}
+  if(level&&M.pensOnDraw){
+    M.golden=true;M.halfLen=1e9;for(const p of M.players)p.stam=Math.min(1,p.stam+.4);
+    ev('golden');kickoffSetup(M.etFirst);return;
+  }
   M.state='fulltime';ev('fulltime');
 }
 // a first-time ball: he starts his swing before it arrives, so foot and ball meet
@@ -836,7 +840,7 @@ function prepFirstTime(p){
     if(k.y<(head?2.75:1.25)&&(!head||k.y>1.15)&&hyp(k.x-p.x-p.vx*k.t,k.z-p.z-p.vz*k.t)<(yours(p)?.95:.75)){
       p.queued=null;startKick(p,q,false);p.kick.tC=Math.max(.02,k.t);p.kick.ft=true;p.stDur=p.kick.tC+.24;return}}
 }
-function afterGoal(){if(M.clock>=M.halfLen+M.addT&&(M.added||M.extra)){M.state='play';endPeriod();return}const conceded=M.teams[1-M.lastGoal.team];kickoffSetup(conceded.idx)}
+function afterGoal(){if(M.golden){M.state='fulltime';ev('fulltime');return}if(M.clock>=M.halfLen+M.addT&&(M.added||M.extra)){M.state='play';endPeriod();return}const conceded=M.teams[1-M.lastGoal.team];kickoffSetup(conceded.idx)}
 // human set pieces: aim with the stick, A pass, X cross/long, B shot (free kicks, penalties)
 function humanSetPiece(sp){
   const dn=INP.down,up=INP.up,h=INP.held,p=sp.taker;

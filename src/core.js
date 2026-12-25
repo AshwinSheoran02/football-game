@@ -95,7 +95,7 @@ function mkPlayer(team,slot,c){
 
 function setupMatch(t0,t1,opts){
   M.T=0;M.events.length=0;M.half=1;M.clock=0;M.halfLen=opts.halfLen||300;M.diff=opts.diff??1;
-  M.humanTeam=opts.human??-1;M.demo=!!opts.demo;M.ball=newBall();M.setp=null;M.so=null;M.pensOnDraw=!!opts.pens;M.extra=false;M.forfeit=null;M.buzzer=false;M.fullLen=M.halfLen;
+  M.humanTeam=opts.human??-1;M.demo=!!opts.demo;M.ball=newBall();M.setp=null;M.so=null;M.pensOnDraw=!!opts.pens;M.extra=false;M.golden=false;M.forfeit=null;M.buzzer=false;M.fullLen=M.halfLen;
   M.teams=[t0,t1].map((cfg,i)=>({idx:i,cfg,dir:i?-1:1,score:0,human:M.humanTeam===i,ctrl:null,players:[],presser:null,cover:null,aiT:0,poss:0,lineX:0}));
   M.players=[];
   for(const tm of M.teams){

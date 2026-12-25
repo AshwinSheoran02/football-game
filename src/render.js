@@ -380,9 +380,61 @@ function drawPlayer(p,J){
   parts.sort((x,y)=>y.z-x.z);
   for(const q of parts)q.d();
 }
+// ---------- hair ----------
+// cut, colour, beard and skin for each of the ten starters
+const HAIRDO={
+  'Joan García':{cut:'short',c:'#4a2f1d',beard:1,skin:'#efbd92'},
+  'Koundé':{cut:'locs',c:'#1d1512',skin:'#7a4a2c'},
+  'Pedri':{cut:'messy',c:'#3b2618',beard:1,skin:'#e6b085'},
+  'Raphinha':{cut:'curly',c:'#21150f',beard:1,skin:'#c98d60'},
+  'Lamine Yamal':{cut:'curly',c:'#2a1a11',tip:'#a8763a',skin:'#a86c43'},
+  'Courtois':{cut:'quiff',c:'#5a3b22',beard:1,skin:'#efbd92'},
+  'Konaté':{cut:'fade',c:'#17110f',beard:1,skin:'#5e3822'},
+  'Bellingham':{cut:'fade',c:'#1f1511',tall:1,skin:'#a86c43'},
+  'Vinícius':{cut:'twists',c:'#17110f',skin:'#5e3822'},
+  'Mbappé':{cut:'buzz',c:'#1b1310',skin:'#7a4a2c'},
+};
+// a hairstyle is a set of tufts sitting on the skull, in head units: r right, u up, f forward, s size
+const CUTS={};
+function buildCut(cut,tall,beard){
+  const key=cut+(tall?'T':'')+(beard?'B':'');if(CUTS[key])return CUTS[key];
+  const out=[],add=(r,u,f,off,s,k)=>{const l=hyp(r,u,f)||1;out.push({r:r/l*off,u:u/l*off,f:f/l*off,s,k})};
+  const N=46;
+  for(let i=0;i<N;i++){
+    const u=1-1.45*i/(N-1),q=Math.sqrt(Math.max(0,1-u*u)),a=i*2.39996,r=Math.cos(a)*q,f=Math.sin(a)*q;
+    // hairline: high on the forehead, down to the ears at the sides, to the nape behind
+    const line=f>.35?.5:f>-.1?.12:-.42;if(u<line)continue;
+    const top=u>.42,w=.5+.5*Math.sin(i*7.3);
+    if(cut==='buzz')add(r,u,f,.76,.3,0);
+    else if(cut==='short')add(r,u,f,top?.88:.8,.33,0);
+    else if(cut==='fade'){top?add(r,u,f,tall?1.02:.92,.35,0):add(r,u,f,.76,.29,1)}
+    else if(cut==='messy')add(r+(w-.5)*.2,u,f,(top?.98:.84)+w*.12,.32,0);
+    else if(cut==='quiff')add(r,u,f,top?.92+Math.max(0,f)*.3:.8,.35,0);
+    else if(cut==='curly')add(r,u,f,(top?1.06:.92)+w*.1,.3+w*.07,w>.72?2:0);
+    else if(cut==='twists'){top?add(r,u,f,.98+w*.16,.23+w*.05,0):add(r,u,f,.76,.29,1);if(top)add(r,u,f,.8,.34,0)}
+    else if(cut==='locs')add(r,u,f,.95+w*.08,.33,0);
+  }
+  if(cut==='locs')for(let i=0;i<11;i++){const a=Math.PI*(.02+.96*i/10)+Math.PI,r=Math.cos(a),f=Math.sin(a)*.95; // hanging round the back and sides
+    for(let k=0;k<4;k++)out.push({r:r*(1+.03*k),u:.25-k*.3,f:f*(1+.03*k),s:.2-.015*k,k:0})}
+  if(cut==='quiff')for(const r of [-.4,-.13,.13,.4])out.push({r,u:1.02,f:.55,s:.32,k:0});
+  if(beard)for(let i=0;i<13;i++){const a=Math.PI*(i/12),r=Math.cos(a),q=Math.sin(a);add(r*.92,-.12-.72*q,.18+.42*q,.86,.2,1)}
+  return CUTS[key]=out;
+}
+const mixHex=(a,b,t)=>{const A=parseInt(a.slice(1),16),B=parseInt(b.slice(1),16),m=sh=>Math.round(lerp(A>>sh&255,B>>sh&255,t));return '#'+((1<<24)|m(16)<<16|m(8)<<8|m(0)).toString(16).slice(1)};
 function drawHead(p,J,ol){
-  const a=p.anim,c=P(J.head),r=Math.max(2,.125*S*c.s);
-  ctx.beginPath();ctx.arc(c.x,c.y,r+ol,0,7);ctx.fillStyle=OUTL;ctx.fill();
+  const a=p.anim,c=P(J.head),r=Math.max(2,.125*S*c.s),R=.125*S,H=a.look2,hf=J.hf,hr=J.hr;
+  let ux=hf.y*hr.z-hf.z*hr.y,uy=hf.z*hr.x-hf.x*hr.z,uz=hf.x*hr.y-hf.y*hr.x;const ul=(uy<0?-1:1)/(hyp(ux,uy,uz)||1);ux*=ul;uy*=ul;uz*=ul;
+  const cols=H.cols||(H.cols=[H.c,mixHex(H.c,a.skin,.38),H.tip||mixHex(H.c,'#8a5a3a',.22)]);
+  const back=[],front=[];
+  for(const t of buildCut(H.cut,H.tall,H.beard)){
+    const q=P(V(J.head.x+(hr.x*t.r+ux*t.u+hf.x*t.f)*R,J.head.y+(hr.y*t.r+uy*t.u+hf.y*t.f)*R,J.head.z+(hr.z*t.r+uz*t.u+hf.z*t.f)*R));
+    (q.zc>c.zc+R*.12?back:front).push({x:q.x,y:q.y,s:t.s*r,k:t.k});
+  }
+  const blobs=(l,g,k)=>{ctx.beginPath();for(const t of l)if(k==null||t.k===k){ctx.moveTo(t.x+t.s+g,t.y);ctx.arc(t.x,t.y,t.s+g,0,6.3)}ctx.fill()};
+  const fill=l=>{for(const k of [1,0,2]){ctx.fillStyle=cols[k];blobs(l,.2,k)}};
+  // one outline round head and hair together, then back hair, face, front hair
+  ctx.fillStyle=OUTL;blobs(back,ol);blobs(front,ol);ctx.beginPath();ctx.arc(c.x,c.y,r+ol,0,7);ctx.fill();
+  fill(back);
   ctx.beginPath();ctx.arc(c.x,c.y,r,0,7);ctx.fillStyle=a.skin;ctx.fill();
   if(r>3){
     // subsurface scattering: shadow side, a warm red rim where light bleeds through the skin, lit side
@@ -392,18 +444,14 @@ function drawHead(p,J,ol){
     ctx.fillStyle=T.lit;ctx.beginPath();ctx.arc(c.x+KL.x*r*.26,c.y+KL.y*r*.26,r*.78,0,7);ctx.fill();
     ctx.restore();
   }
-  if(a.hairStyle<3){
-    const hc=P(vadd(J.head,V(-J.hf.x*.05*S,(a.hairStyle===2?.07:.05)*S,-J.hf.z*.05*S)));
-    ctx.save();ctx.beginPath();ctx.arc(c.x,c.y,r+.4,0,7);ctx.clip();
-    ctx.beginPath();ctx.arc(hc.x,hc.y,r*(a.hairStyle===1?.98:1.03),0,7);ctx.fillStyle=a.hair;ctx.fill();
-    ctx.restore();
-  }
-  const facing=P(vadd(J.head,vmul(J.hf,.1))).zc<c.zc;
+  fill(front);
+  // sheen on the lit side of the hair
+  if(r>5){ctx.fillStyle='rgba(255,255,255,.1)';ctx.beginPath();for(const t of front)if(t.k!==1&&(t.x-c.x)*KL.x+(t.y-c.y)*KL.y>r*.35){ctx.moveTo(t.x+KL.x*t.s*.3+t.s*.5,t.y+KL.y*t.s*.3);ctx.arc(t.x+KL.x*t.s*.3,t.y+KL.y*t.s*.3,t.s*.5,0,6.3)}ctx.fill()}
+  const facing=P(vadd(J.head,vmul(hf,.1))).zc<c.zc;
   if(facing&&r>3.5){
     ctx.fillStyle=OUTL;
-    for(const sd of [-1,1]){const e=P(vadd(J.head,V(J.hf.x*.11*S+J.hr.x*sd*.045*S,-.005*S,J.hf.z*.11*S+J.hr.z*sd*.045*S)));ctx.beginPath();ctx.ellipse(e.x,e.y,Math.max(.8,r*.1),Math.max(1,r*.16),0,0,7);ctx.fill()}
+    for(const sd of [-1,1]){const e=P(vadd(J.head,V(hf.x*.11*S+hr.x*sd*.045*S,-.005*S,hf.z*.11*S+hr.z*sd*.045*S)));ctx.beginPath();ctx.ellipse(e.x,e.y,Math.max(.8,r*.1),Math.max(1,r*.16),0,0,7);ctx.fill()}
   }
-  ctx.strokeStyle=OUTL;ctx.lineWidth=ol;ctx.beginPath();ctx.arc(c.x,c.y,r,0,7);ctx.stroke();
 }
 // lit band on the torso: the polygon minus a copy of itself pushed away from the light
 function torsoLight(pts){

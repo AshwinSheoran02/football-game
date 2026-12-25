@@ -117,7 +117,7 @@ function initAnim(p){
   const h=hashS(p.name+p.num),kit=p.isGK?p.team.cfg.gk:p.team.cfg.kit;
   p.anim={pose:Float32Array.from(IDLE),base:Float32Array.from(IDLE),fadeP:new Float32Array(NP),fade:0,act:null,
     feet:[0,1].map(()=>({x:p.x,z:p.z,sx:0,sz:0,ex:0,ez:0,t:1,dur:.2,lift:0})),bob:0,look:0,lastState:'',lastKick:null,
-    skin:SKINS[h%SKINS.length],hair:HAIRS[(h>>4)%HAIRS.length],hairStyle:(h>>8)%4,kit,J:{},touchT:-9,footAim:null,lean:0,roll:0,vx:0,vz:0,px:p.x,pz:p.z,
+    skin:(HAIRDO[p.name]&&HAIRDO[p.name].skin)||SKINS[h%SKINS.length],hair:HAIRS[(h>>4)%HAIRS.length],look2:HAIRDO[p.name]||{cut:['short','fade','curly','quiff'][(h>>8)%4],c:HAIRS[(h>>4)%HAIRS.length]},kit,J:{},touchT:-9,footAim:null,lean:0,roll:0,vx:0,vz:0,px:p.x,pz:p.z,
     st:styleOf(h),boot:BOOTS[(h>>12)%BOOTS.length]};
   useS(p);placeFeet(p);
 }

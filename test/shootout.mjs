@@ -13,7 +13,3 @@ for(let i=0;i<40;i++){
   const key=g.join('-')+(k[0].length>5?' (sd)':'');scores[key]=(scores[key]||0)+1;
 }
 console.log('kicks',JSON.stringify(tally));console.log('results',JSON.stringify(scores));console.log('stuck',bad);
-// a drawn match goes to penalties
-G.setupMatch(G.CONFIG.teams[0],G.CONFIG.teams[1],{human:-1,demo:true,halfLen:20,diff:2,pens:true});M.autoFlow=true;
-let t=0,seen=false;while(M.state!=='fulltime'&&t<400){step(DT);t+=DT;for(const e of M.events)if(e.type==='shootout')seen=true;M.events.length=0}
-console.log('draw ->',M.teams.map(x=>x.score).join('-'),'shootout:',seen,'state',M.state,M.so?M.so.kicks.map(x=>x.filter(Boolean).length).join('-'):'');

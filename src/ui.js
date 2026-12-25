@@ -133,10 +133,10 @@ function fmtClock(){
   const t=Math.max(0,Math.ceil((M.halfLen-M.clock)*f));
   return Math.floor(t/60)+':'+String(t%60).padStart(2,'0');
 }
-const minOf=t=>Math.min(9,Math.floor(t*420/(M.fullLen||420)/60)+1),goalMin=()=>minOf(M.extra?M.clock+M.fullLen:Math.min(M.clock,M.halfLen-.01));
+const minOf=t=>Math.min(M.golden?99:9,Math.floor(t*420/(M.fullLen||420)/60)+1),goalMin=()=>minOf(M.extra?M.clock+M.fullLen:Math.min(M.clock,M.halfLen-.01));
 function updHUD(){
   $('#sc').textContent=M.teams[0].score+' - '+M.teams[1].score;
-  $('#clk').textContent=M.so?'PENS':M.buzzer?'BUZZER':(M.extra?'ET'+M.etHalf+' ':'')+fmtClock();
+  $('#clk').textContent=M.so?'PENS':M.golden?'GOLDEN':M.buzzer?'BUZZER':(M.extra?'ET'+M.etHalf+' ':'')+fmtClock();
   const bin=M.players.filter(p=>p.off&&p.sinT>0&&p.sinT<1e6);
   $('#bin').classList.toggle('hidden',!bin.length);
   $('#bin').textContent=bin.map(p=>p.name.toUpperCase()+'  0:'+String(Math.min(59,Math.ceil(p.sinT*420/(M.fullLen||420)))).padStart(2,'0')).join('   ');
@@ -204,6 +204,7 @@ function handleEvents(){
       case 'onetwo':floatTxt(e.p.x,2.4,e.p.z,'ONE-TWO','#c8f031',1);break;
       case 'buzzer':callout('BUZZER BEATER?','yel');break;
       case 'extratime':sfx.whistle(2);callout(e.half===1?'EXTRA TIME':'SECOND HALF','lime',e.half===1?'TWO HALVES, ONE MINUTE EACH':'OF EXTRA TIME');break;
+      case 'golden':sfx.whistle(2);callout('GOLDEN GOAL','yel','NEXT GOAL WINS');break;
       case 'added':callout('+'+e.secs,'yel','SECONDS OF ADDED TIME');break;
       case 'setpiece':{
         const k=e.kind;
@@ -326,6 +327,7 @@ function showFull(){
   phase='full';const a=M.teams[0].score,b=M.teams[1].score,me=M.humanTeam;
   const my=M.teams[me].score,th=M.teams[1-me].score;
   let title=my>th?'YOU WIN':my<th?'YOU LOSE':'DRAW',score=a+'-'+b;
+  if(M.golden)title=my>th?'YOU WIN ON A GOLDEN GOAL':'YOU LOSE ON A GOLDEN GOAL';
   if(M.forfeit)title=M.forfeit.idx===me?'YOU FORFEIT':'YOU WIN BY FORFEIT';
   if(M.so&&M.so.done){const k=M.so.kicks.map(x=>x.filter(Boolean).length);title=M.so.winner===me?'YOU WIN ON PENALTIES':'YOU LOSE ON PENALTIES';score=matchKind==='pens'?k[0]+'-'+k[1]:`${a}-${b} (${k[0]}-${k[1]} PENS)`}
   $('#endTitle').textContent=title;
