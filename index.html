@@ -123,6 +123,8 @@ button:focus-visible{outline:3px solid var(--lime);outline-offset:3px}
 #rotate{position:fixed;inset:0;z-index:50;background:var(--navy);display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px}
 #rotate .d{font-size:40px;line-height:1}
 @media (orientation:portrait) and (pointer:coarse){#rotate{display:flex}}
+.legal{font-size:11px;line-height:1.35;color:#aeb8e6;margin:10px 0 0;text-align:center}
+@media (max-height:470px){.legal{font-size:10px;margin:6px 0 0}}
 </style>
 </head>
 <body>
@@ -130,7 +132,7 @@ button:focus-visible{outline:3px solid var(--lime);outline-offset:3px}
 <canvas id="cvBack"></canvas><canvas id="cvGl"></canvas><canvas id="cv"></canvas>
 <div id="hud" class="hidden">
   <button id="pauseBtn" class="rbtn" aria-label="Pause"><svg viewBox="0 0 20 20"><rect x="4" y="3" width="4" height="14" rx="1.5"/><rect x="12" y="3" width="4" height="14" rx="1.5"/></svg></button>
-  <div id="board"><div class="tm"><i class="chip" id="c0"></i><span id="n0">BAR</span></div><div class="sc" id="sc">0 - 0</div><div class="tm"><span id="n1">RMA</span><i class="chip" id="c1"></i></div><div class="clk" id="clk">00:00</div></div>
+  <div id="board"><div class="tm"><i class="chip" id="c0"></i><span id="n0">BSL</span></div><div class="sc" id="sc">0 - 0</div><div class="tm"><span id="n1">MDG</span><i class="chip" id="c1"></i></div><div class="clk" id="clk">00:00</div></div>
   <button id="muteBtn" class="rbtn" aria-label="Sound on or off"><svg viewBox="0 0 20 20"><path d="M3 7h3l4-4v14l-4-4H3z"/><path id="sndW" d="M13 6.5c1.6 1.6 1.6 5.4 0 7" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round"/></svg></button>
 </div>
 <div id="bin" class="hidden"></div>
@@ -138,7 +140,7 @@ button:focus-visible{outline:3px solid var(--lime);outline-offset:3px}
 <div id="call"><div id="callTxt"></div><div id="callSub"></div></div>
 <div id="hint" class="hidden"></div>
 <div id="comm" class="hidden"></div>
-<div id="pens" class="hidden"><div class="pr"><span id="pn0">BAR</span><i></i><i></i><i></i><i></i><i></i></div><div class="pr"><span id="pn1">RMA</span><i></i><i></i><i></i><i></i><i></i></div></div>
+<div id="pens" class="hidden"><div class="pr"><span id="pn0">BSL</span><i></i><i></i><i></i><i></i><i></i></div><div class="pr"><span id="pn1">MDG</span><i></i><i></i><i></i><i></i><i></i></div></div>
 <div id="touch" class="hidden">
   <div id="stick"><div id="knob"></div></div>
   <div id="tbtns"><button class="tb" id="tbB">SHOOT</button><button class="tb" id="tbA">PASS</button><button class="tb" id="tbY">THROUGH</button></div>
@@ -147,7 +149,7 @@ button:focus-visible{outline:3px solid var(--lime);outline-offset:3px}
 <div id="menu" class="screen">
   <div class="logo"><svg viewBox="0 0 48 48"><rect width="48" height="48" rx="11" fill="#0a0f2c"/><circle cx="24" cy="24" r="15" fill="#fff" stroke="#c8f031" stroke-width="3"/><path d="M24 15l7 5-3 8h-8l-3-8z" fill="#0a0f2c"/><path d="M24 15v-6M31 20l6-3M28 28l4 6M20 28l-4 6M17 20l-6-3" stroke="#0a0f2c" stroke-width="2"/></svg><div><span class="d">MATCH</span><span class="d lime">NIGHT</span></div></div>
   <div class="mbody">
-    <h1>BARÇA V MADRID.<br><span class="lime">UNDER THE LIGHTS.</span></h1>
+    <h1>BARSALOONA<br>V MADRIDGE.<br><span class="lime">UNDER THE LIGHTS.</span></h1>
     <p class="sub">5 v 5 Rush. Keyboard, gamepad or touch.</p>
     <div class="opts">
       <div class="opt"><p class="lbl">YOUR CLUB</p><div class="seg" id="teamSeg"></div></div>
@@ -158,6 +160,7 @@ button:focus-visible{outline:3px solid var(--lime);outline-offset:3px}
     </div>
     <button id="playBtn" class="big">KICK OFF</button>
     <div class="row2"><button id="pensBtn" class="ghost">PENALTIES</button><button id="howBtn" class="ghost">CONTROLS</button></div>
+    <p class="legal">Unofficial fan-made parody. Teams and players are fictional and any likeness is a coincidence. Not affiliated with or endorsed by any club, league or player.</p>
   </div>
 </div>
 <div id="how" class="screen hidden">
@@ -241,39 +244,39 @@ let RC0=1.0,RC1=.12,RCC=RC0/RC1,BOUNCE=.5,TOUCH_ADJ=0;
 // ratings 1..99
 const CONFIG={
   // the five who start for each club, by name, in slot order (GK, defender, midfielder, left, right)
-  rush:{fcb:['Joan García','Koundé','Pedri','Raphinha','Lamine Yamal'],rma:['Courtois','Konaté','Bellingham','Vinícius','Mbappé']},
+  rush:{bsl:['No. 1','No. 23','No. 8','No. 11','No. 10'],mdg:['No. 1','No. 16','No. 5','No. 7','No. 10']},
   teams:[
-    {id:'fcb',name:'FC BARCELONA',short:'BAR',call:'Barça',
+    {id:'bsl',name:'FC BARSALOONA',short:'BSL',call:'Barsaloona',
       kit:{shirt:'#174d9c',stripe:'#a3123a',trim:'#f2c12e',shorts:'#174d9c',socks:'#a3123a',num:'#f2c12e'},
       gk:{shirt:'#f7e23b',trim:'#1b1b2b',shorts:'#1b1b2b',socks:'#f7e23b',num:'#1b1b2b'},
       players:[
-        {n:'Joan García',num:1,pos:'GK',pac:50,dri:45,pas:68,sho:25,def:30,sta:70,gk:86},
-        {n:'Balde',num:3,pos:'LB',pac:90,dri:80,pas:74,sho:55,def:74,sta:84},
-        {n:'Cubarsí',num:5,pos:'LCB',pac:72,dri:70,pas:80,sho:40,def:84,sta:80},
-        {n:'Eric García',num:24,pos:'RCB',pac:60,dri:66,pas:78,sho:50,def:80,sta:76},
-        {n:'Koundé',num:23,pos:'RB',pac:82,dri:76,pas:74,sho:55,def:84,sta:84},
-        {n:'Pedri',num:8,pos:'LCM',pac:74,dri:90,pas:91,sho:76,def:66,sta:86},
-        {n:'Rodri',num:16,pos:'CDM',pac:60,dri:80,pas:88,sho:76,def:86,sta:84},
-        {n:'De Jong',num:21,pos:'RCM',pac:76,dri:87,pas:88,sho:70,def:74,sta:84},
-        {n:'Raphinha',num:11,pos:'LW',pac:88,dri:86,pas:82,sho:85,def:48,sta:86},
-        {n:'Gabriel Jesus',num:9,pos:'ST',pac:80,dri:84,pas:74,sho:80,def:45,sta:80},
-        {n:'Lamine Yamal',num:10,pos:'RW',pac:88,dri:93,pas:86,sho:82,def:35,sta:80}
+        {n:'No. 1',num:1,pos:'GK',pac:50,dri:45,pas:68,sho:25,def:30,sta:70,gk:86},
+        {n:'No. 3',num:3,pos:'LB',pac:90,dri:80,pas:74,sho:55,def:74,sta:84},
+        {n:'No. 5',num:5,pos:'LCB',pac:72,dri:70,pas:80,sho:40,def:84,sta:80},
+        {n:'No. 24',num:24,pos:'RCB',pac:60,dri:66,pas:78,sho:50,def:80,sta:76},
+        {n:'No. 23',num:23,pos:'RB',pac:82,dri:76,pas:74,sho:55,def:84,sta:84},
+        {n:'No. 8',num:8,pos:'LCM',pac:74,dri:90,pas:91,sho:76,def:66,sta:86},
+        {n:'No. 16',num:16,pos:'CDM',pac:60,dri:80,pas:88,sho:76,def:86,sta:84},
+        {n:'No. 21',num:21,pos:'RCM',pac:76,dri:87,pas:88,sho:70,def:74,sta:84},
+        {n:'No. 11',num:11,pos:'LW',pac:88,dri:86,pas:82,sho:85,def:48,sta:86},
+        {n:'No. 9',num:9,pos:'ST',pac:80,dri:84,pas:74,sho:80,def:45,sta:80},
+        {n:'No. 10',num:10,pos:'RW',pac:88,dri:93,pas:86,sho:82,def:35,sta:80}
       ]},
-    {id:'rma',name:'REAL MADRID',short:'RMA',call:'Real Madrid',
+    {id:'mdg',name:'REAL MADRIDGE',short:'MDG',call:'Madridge',
       kit:{shirt:'#f4f4f0',trim:'#c9a227',shorts:'#f4f4f0',socks:'#f4f4f0',num:'#1b2558'},
       gk:{shirt:'#ff8a3d',trim:'#1b2558',shorts:'#1b2558',socks:'#ff8a3d',num:'#1b2558'},
       players:[
-        {n:'Courtois',num:1,pos:'GK',pac:48,dri:40,pas:64,sho:25,def:30,sta:70,gk:89},
-        {n:'Carreras',num:18,pos:'LB',pac:82,dri:76,pas:74,sho:52,def:80,sta:84},
-        {n:'Huijsen',num:4,pos:'LCB',pac:70,dri:72,pas:82,sho:48,def:83,sta:78},
-        {n:'Konaté',num:16,pos:'RCB',pac:82,dri:62,pas:64,sho:40,def:85,sta:80},
-        {n:'Trent',num:12,pos:'RB',pac:74,dri:80,pas:90,sho:72,def:72,sta:80},
-        {n:'Bellingham',num:5,pos:'LCM',pac:78,dri:87,pas:82,sho:84,def:74,sta:88},
-        {n:'Tchouaméni',num:14,pos:'CDM',pac:70,dri:76,pas:80,sho:70,def:84,sta:85},
-        {n:'Valverde',num:8,pos:'RCM',pac:86,dri:82,pas:84,sho:82,def:76,sta:92},
-        {n:'Vinícius',num:7,pos:'LW',pac:94,dri:91,pas:80,sho:82,def:30,sta:80},
-        {n:'Mbappé',num:10,pos:'ST',pac:96,dri:91,pas:80,sho:92,def:35,sta:82},
-        {n:'Rodrygo',num:11,pos:'RW',pac:87,dri:86,pas:78,sho:80,def:38,sta:80}
+        {n:'No. 1',num:1,pos:'GK',pac:48,dri:40,pas:64,sho:25,def:30,sta:70,gk:89},
+        {n:'No. 18',num:18,pos:'LB',pac:82,dri:76,pas:74,sho:52,def:80,sta:84},
+        {n:'No. 4',num:4,pos:'LCB',pac:70,dri:72,pas:82,sho:48,def:83,sta:78},
+        {n:'No. 16',num:16,pos:'RCB',pac:82,dri:62,pas:64,sho:40,def:85,sta:80},
+        {n:'No. 12',num:12,pos:'RB',pac:74,dri:80,pas:90,sho:72,def:72,sta:80},
+        {n:'No. 5',num:5,pos:'LCM',pac:78,dri:87,pas:82,sho:84,def:74,sta:88},
+        {n:'No. 14',num:14,pos:'CDM',pac:70,dri:76,pas:80,sho:70,def:84,sta:85},
+        {n:'No. 8',num:8,pos:'RCM',pac:86,dri:82,pas:84,sho:82,def:76,sta:92},
+        {n:'No. 7',num:7,pos:'LW',pac:94,dri:91,pas:80,sho:82,def:30,sta:80},
+        {n:'No. 10',num:10,pos:'ST',pac:96,dri:91,pas:80,sho:92,def:35,sta:82},
+        {n:'No. 11',num:11,pos:'RW',pac:87,dri:86,pas:78,sho:80,def:38,sta:80}
       ]}
   ]
 };
@@ -2115,7 +2118,7 @@ function initAnim(p){
   const h=hashS(p.name+p.num),kit=p.isGK?p.team.cfg.gk:p.team.cfg.kit;
   p.anim={pose:Float32Array.from(IDLE),base:Float32Array.from(IDLE),fadeP:new Float32Array(NP),fade:0,act:null,
     feet:[0,1].map(()=>({x:p.x,z:p.z,sx:0,sz:0,ex:0,ez:0,t:1,dur:.2,lift:0})),bob:0,look:0,lastState:'',lastKick:null,
-    skin:(HAIRDO[p.name]&&HAIRDO[p.name].skin)||SKINS[h%SKINS.length],hair:HAIRS[(h>>4)%HAIRS.length],look2:HAIRDO[p.name]||{cut:['short','fade','curly','quiff'][(h>>8)%4],c:HAIRS[(h>>4)%HAIRS.length]},kit,J:{},touchT:-9,footAim:null,lean:0,roll:0,vx:0,vz:0,px:p.x,pz:p.z,
+    skin:(HAIRDO[p.team.cfg.id+p.num]&&HAIRDO[p.team.cfg.id+p.num].skin)||SKINS[h%SKINS.length],hair:HAIRS[(h>>4)%HAIRS.length],look2:HAIRDO[p.team.cfg.id+p.num]||{cut:['short','fade','curly','quiff'][(h>>8)%4],c:HAIRS[(h>>4)%HAIRS.length]},kit,J:{},touchT:-9,footAim:null,lean:0,roll:0,vx:0,vz:0,px:p.x,pz:p.z,
     st:styleOf(h),boot:BOOTS[(h>>12)%BOOTS.length]};
   useS(p);placeFeet(p);
 }
@@ -2771,17 +2774,17 @@ function drawPlayer(p,J){
 }
 // ---------- hair ----------
 // cut, colour, beard and skin for each of the ten starters
-const HAIRDO={
-  'Joan García':{cut:'short',c:'#4a2f1d',beard:1,skin:'#efbd92'},
-  'Koundé':{cut:'locs',c:'#1d1512',skin:'#7a4a2c'},
-  'Pedri':{cut:'messy',c:'#3b2618',beard:1,skin:'#e6b085'},
-  'Raphinha':{cut:'curly',c:'#21150f',beard:1,skin:'#c98d60'},
-  'Lamine Yamal':{cut:'curly',c:'#2a1a11',tip:'#a8763a',skin:'#a86c43'},
-  'Courtois':{cut:'quiff',c:'#5a3b22',beard:1,skin:'#efbd92'},
-  'Konaté':{cut:'fade',c:'#17110f',beard:1,skin:'#5e3822'},
-  'Bellingham':{cut:'fade',c:'#1f1511',tall:1,skin:'#a86c43'},
-  'Vinícius':{cut:'twists',c:'#17110f',skin:'#5e3822'},
-  'Mbappé':{cut:'buzz',c:'#1b1310',skin:'#7a4a2c'},
+const HAIRDO={ // by club and shirt number
+  'bsl1':{cut:'short',c:'#4a2f1d',beard:1,skin:'#efbd92'},
+  'bsl23':{cut:'locs',c:'#1d1512',skin:'#7a4a2c'},
+  'bsl8':{cut:'messy',c:'#3b2618',beard:1,skin:'#e6b085'},
+  'bsl11':{cut:'curly',c:'#21150f',beard:1,skin:'#c98d60'},
+  'bsl10':{cut:'curly',c:'#2a1a11',tip:'#a8763a',skin:'#a86c43'},
+  'mdg1':{cut:'quiff',c:'#5a3b22',beard:1,skin:'#efbd92'},
+  'mdg16':{cut:'fade',c:'#17110f',beard:1,skin:'#5e3822'},
+  'mdg5':{cut:'fade',c:'#1f1511',tall:1,skin:'#a86c43'},
+  'mdg7':{cut:'twists',c:'#17110f',skin:'#5e3822'},
+  'mdg10':{cut:'buzz',c:'#1b1310',skin:'#7a4a2c'},
 };
 // a hairstyle is a set of tufts sitting on the skull, in head units: r right, u up, f forward, s size
 const CUTS={};
@@ -2938,11 +2941,7 @@ function drawMarker(p,J){
   const sz=clamp(h.s*.35,7,13);
   ctx.fillStyle='#c8f031';ctx.strokeStyle=OUTL;ctx.lineWidth=2.5;
   ctx.beginPath();ctx.moveTo(h.x-sz,y-sz*.9);ctx.lineTo(h.x+sz,y-sz*.9);ctx.lineTo(h.x,y);ctx.closePath();ctx.stroke();ctx.fill();
-  const nm=p.name.toUpperCase().slice(0,13);
-  ctx.font='600 12px Archivo, sans-serif';ctx.textAlign='center';ctx.textBaseline='bottom';
-  const tw=ctx.measureText(nm).width+10,ty=y-sz-5;
-  ctx.fillStyle='rgba(8,13,46,.82)';roundRect(h.x-tw/2,ty-17,tw,17,5);ctx.fill();
-  ctx.fillStyle='#fff';ctx.fillText(nm,h.x,ty-2);
+  const tw=46,ty=y-sz-8;
   // stamina
   const bw=tw-6;ctx.fillStyle='rgba(255,255,255,.18)';ctx.fillRect(h.x-bw/2,ty+1,bw,3);
   ctx.fillStyle=p.stam>.35?'#c8f031':'#ff9f1c';ctx.fillRect(h.x-bw/2,ty+1,bw*p.stam,3);

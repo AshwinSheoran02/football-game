@@ -382,17 +382,17 @@ function drawPlayer(p,J){
 }
 // ---------- hair ----------
 // cut, colour, beard and skin for each of the ten starters
-const HAIRDO={
-  'Joan García':{cut:'short',c:'#4a2f1d',beard:1,skin:'#efbd92'},
-  'Koundé':{cut:'locs',c:'#1d1512',skin:'#7a4a2c'},
-  'Pedri':{cut:'messy',c:'#3b2618',beard:1,skin:'#e6b085'},
-  'Raphinha':{cut:'curly',c:'#21150f',beard:1,skin:'#c98d60'},
-  'Lamine Yamal':{cut:'curly',c:'#2a1a11',tip:'#a8763a',skin:'#a86c43'},
-  'Courtois':{cut:'quiff',c:'#5a3b22',beard:1,skin:'#efbd92'},
-  'Konaté':{cut:'fade',c:'#17110f',beard:1,skin:'#5e3822'},
-  'Bellingham':{cut:'fade',c:'#1f1511',tall:1,skin:'#a86c43'},
-  'Vinícius':{cut:'twists',c:'#17110f',skin:'#5e3822'},
-  'Mbappé':{cut:'buzz',c:'#1b1310',skin:'#7a4a2c'},
+const HAIRDO={ // by club and shirt number
+  'bsl1':{cut:'short',c:'#4a2f1d',beard:1,skin:'#efbd92'},
+  'bsl23':{cut:'locs',c:'#1d1512',skin:'#7a4a2c'},
+  'bsl8':{cut:'messy',c:'#3b2618',beard:1,skin:'#e6b085'},
+  'bsl11':{cut:'curly',c:'#21150f',beard:1,skin:'#c98d60'},
+  'bsl10':{cut:'curly',c:'#2a1a11',tip:'#a8763a',skin:'#a86c43'},
+  'mdg1':{cut:'quiff',c:'#5a3b22',beard:1,skin:'#efbd92'},
+  'mdg16':{cut:'fade',c:'#17110f',beard:1,skin:'#5e3822'},
+  'mdg5':{cut:'fade',c:'#1f1511',tall:1,skin:'#a86c43'},
+  'mdg7':{cut:'twists',c:'#17110f',skin:'#5e3822'},
+  'mdg10':{cut:'buzz',c:'#1b1310',skin:'#7a4a2c'},
 };
 // a hairstyle is a set of tufts sitting on the skull, in head units: r right, u up, f forward, s size
 const CUTS={};
@@ -549,11 +549,7 @@ function drawMarker(p,J){
   const sz=clamp(h.s*.35,7,13);
   ctx.fillStyle='#c8f031';ctx.strokeStyle=OUTL;ctx.lineWidth=2.5;
   ctx.beginPath();ctx.moveTo(h.x-sz,y-sz*.9);ctx.lineTo(h.x+sz,y-sz*.9);ctx.lineTo(h.x,y);ctx.closePath();ctx.stroke();ctx.fill();
-  const nm=p.name.toUpperCase().slice(0,13);
-  ctx.font='600 12px Archivo, sans-serif';ctx.textAlign='center';ctx.textBaseline='bottom';
-  const tw=ctx.measureText(nm).width+10,ty=y-sz-5;
-  ctx.fillStyle='rgba(8,13,46,.82)';roundRect(h.x-tw/2,ty-17,tw,17,5);ctx.fill();
-  ctx.fillStyle='#fff';ctx.fillText(nm,h.x,ty-2);
+  const tw=46,ty=y-sz-8;
   // stamina
   const bw=tw-6;ctx.fillStyle='rgba(255,255,255,.18)';ctx.fillRect(h.x-bw/2,ty+1,bw,3);
   ctx.fillStyle=p.stam>.35?'#c8f031':'#ff9f1c';ctx.fillRect(h.x-bw/2,ty+1,bw*p.stam,3);

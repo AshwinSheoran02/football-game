@@ -1,6 +1,6 @@
 # Matchnight
 
-Rush (5v5) football in the browser: FC Barcelona v Real Madrid. One self-contained `index.html`, canvas 2D plus a WebGL2 pass for the pitch, no libraries.
+Rush (5v5) football in the browser: a parody match, FC Barsaloona v Real Madridge. Teams and players are fictional, and players are shown by number only. One self-contained `index.html`, canvas 2D plus a WebGL2 pass for the pitch, no libraries.
 
 Rush rules: a 63.7 x 46.6 m pitch with full-size goals, one seven-minute period, a ball launcher and a race to start the match, offside only past the dotted lines, blue cards (a minute in the sin bin, shortened when you concede), added time, buzzer beaters, and for level games two one-minute halves of extra time and then a golden goal (no clock, next goal wins). The end screen maps every shot, both where it was struck from and where it went at the goal. There is also a penalties-only mode. Conditions: night, day and rain (the ball skids). Commentary on or off.
 

@@ -17,39 +17,39 @@ let RC0=1.0,RC1=.12,RCC=RC0/RC1,BOUNCE=.5,TOUCH_ADJ=0;
 // ratings 1..99
 const CONFIG={
   // the five who start for each club, by name, in slot order (GK, defender, midfielder, left, right)
-  rush:{fcb:['Joan García','Koundé','Pedri','Raphinha','Lamine Yamal'],rma:['Courtois','Konaté','Bellingham','Vinícius','Mbappé']},
+  rush:{bsl:['No. 1','No. 23','No. 8','No. 11','No. 10'],mdg:['No. 1','No. 16','No. 5','No. 7','No. 10']},
   teams:[
-    {id:'fcb',name:'FC BARCELONA',short:'BAR',call:'Barça',
+    {id:'bsl',name:'FC BARSALOONA',short:'BSL',call:'Barsaloona',
       kit:{shirt:'#174d9c',stripe:'#a3123a',trim:'#f2c12e',shorts:'#174d9c',socks:'#a3123a',num:'#f2c12e'},
       gk:{shirt:'#f7e23b',trim:'#1b1b2b',shorts:'#1b1b2b',socks:'#f7e23b',num:'#1b1b2b'},
       players:[
-        {n:'Joan García',num:1,pos:'GK',pac:50,dri:45,pas:68,sho:25,def:30,sta:70,gk:86},
-        {n:'Balde',num:3,pos:'LB',pac:90,dri:80,pas:74,sho:55,def:74,sta:84},
-        {n:'Cubarsí',num:5,pos:'LCB',pac:72,dri:70,pas:80,sho:40,def:84,sta:80},
-        {n:'Eric García',num:24,pos:'RCB',pac:60,dri:66,pas:78,sho:50,def:80,sta:76},
-        {n:'Koundé',num:23,pos:'RB',pac:82,dri:76,pas:74,sho:55,def:84,sta:84},
-        {n:'Pedri',num:8,pos:'LCM',pac:74,dri:90,pas:91,sho:76,def:66,sta:86},
-        {n:'Rodri',num:16,pos:'CDM',pac:60,dri:80,pas:88,sho:76,def:86,sta:84},
-        {n:'De Jong',num:21,pos:'RCM',pac:76,dri:87,pas:88,sho:70,def:74,sta:84},
-        {n:'Raphinha',num:11,pos:'LW',pac:88,dri:86,pas:82,sho:85,def:48,sta:86},
-        {n:'Gabriel Jesus',num:9,pos:'ST',pac:80,dri:84,pas:74,sho:80,def:45,sta:80},
-        {n:'Lamine Yamal',num:10,pos:'RW',pac:88,dri:93,pas:86,sho:82,def:35,sta:80}
+        {n:'No. 1',num:1,pos:'GK',pac:50,dri:45,pas:68,sho:25,def:30,sta:70,gk:86},
+        {n:'No. 3',num:3,pos:'LB',pac:90,dri:80,pas:74,sho:55,def:74,sta:84},
+        {n:'No. 5',num:5,pos:'LCB',pac:72,dri:70,pas:80,sho:40,def:84,sta:80},
+        {n:'No. 24',num:24,pos:'RCB',pac:60,dri:66,pas:78,sho:50,def:80,sta:76},
+        {n:'No. 23',num:23,pos:'RB',pac:82,dri:76,pas:74,sho:55,def:84,sta:84},
+        {n:'No. 8',num:8,pos:'LCM',pac:74,dri:90,pas:91,sho:76,def:66,sta:86},
+        {n:'No. 16',num:16,pos:'CDM',pac:60,dri:80,pas:88,sho:76,def:86,sta:84},
+        {n:'No. 21',num:21,pos:'RCM',pac:76,dri:87,pas:88,sho:70,def:74,sta:84},
+        {n:'No. 11',num:11,pos:'LW',pac:88,dri:86,pas:82,sho:85,def:48,sta:86},
+        {n:'No. 9',num:9,pos:'ST',pac:80,dri:84,pas:74,sho:80,def:45,sta:80},
+        {n:'No. 10',num:10,pos:'RW',pac:88,dri:93,pas:86,sho:82,def:35,sta:80}
       ]},
-    {id:'rma',name:'REAL MADRID',short:'RMA',call:'Real Madrid',
+    {id:'mdg',name:'REAL MADRIDGE',short:'MDG',call:'Madridge',
       kit:{shirt:'#f4f4f0',trim:'#c9a227',shorts:'#f4f4f0',socks:'#f4f4f0',num:'#1b2558'},
       gk:{shirt:'#ff8a3d',trim:'#1b2558',shorts:'#1b2558',socks:'#ff8a3d',num:'#1b2558'},
       players:[
-        {n:'Courtois',num:1,pos:'GK',pac:48,dri:40,pas:64,sho:25,def:30,sta:70,gk:89},
-        {n:'Carreras',num:18,pos:'LB',pac:82,dri:76,pas:74,sho:52,def:80,sta:84},
-        {n:'Huijsen',num:4,pos:'LCB',pac:70,dri:72,pas:82,sho:48,def:83,sta:78},
-        {n:'Konaté',num:16,pos:'RCB',pac:82,dri:62,pas:64,sho:40,def:85,sta:80},
-        {n:'Trent',num:12,pos:'RB',pac:74,dri:80,pas:90,sho:72,def:72,sta:80},
-        {n:'Bellingham',num:5,pos:'LCM',pac:78,dri:87,pas:82,sho:84,def:74,sta:88},
-        {n:'Tchouaméni',num:14,pos:'CDM',pac:70,dri:76,pas:80,sho:70,def:84,sta:85},
-        {n:'Valverde',num:8,pos:'RCM',pac:86,dri:82,pas:84,sho:82,def:76,sta:92},
-        {n:'Vinícius',num:7,pos:'LW',pac:94,dri:91,pas:80,sho:82,def:30,sta:80},
-        {n:'Mbappé',num:10,pos:'ST',pac:96,dri:91,pas:80,sho:92,def:35,sta:82},
-        {n:'Rodrygo',num:11,pos:'RW',pac:87,dri:86,pas:78,sho:80,def:38,sta:80}
+        {n:'No. 1',num:1,pos:'GK',pac:48,dri:40,pas:64,sho:25,def:30,sta:70,gk:89},
+        {n:'No. 18',num:18,pos:'LB',pac:82,dri:76,pas:74,sho:52,def:80,sta:84},
+        {n:'No. 4',num:4,pos:'LCB',pac:70,dri:72,pas:82,sho:48,def:83,sta:78},
+        {n:'No. 16',num:16,pos:'RCB',pac:82,dri:62,pas:64,sho:40,def:85,sta:80},
+        {n:'No. 12',num:12,pos:'RB',pac:74,dri:80,pas:90,sho:72,def:72,sta:80},
+        {n:'No. 5',num:5,pos:'LCM',pac:78,dri:87,pas:82,sho:84,def:74,sta:88},
+        {n:'No. 14',num:14,pos:'CDM',pac:70,dri:76,pas:80,sho:70,def:84,sta:85},
+        {n:'No. 8',num:8,pos:'RCM',pac:86,dri:82,pas:84,sho:82,def:76,sta:92},
+        {n:'No. 7',num:7,pos:'LW',pac:94,dri:91,pas:80,sho:82,def:30,sta:80},
+        {n:'No. 10',num:10,pos:'ST',pac:96,dri:91,pas:80,sho:92,def:35,sta:82},
+        {n:'No. 11',num:11,pos:'RW',pac:87,dri:86,pas:78,sho:80,def:38,sta:80}
       ]}
   ]
 };
